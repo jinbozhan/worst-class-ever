@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/core", "src/sim", "src/bots", "src/match", "src/view"],
+  "exclude": ["src/**/*.test.ts"]
+}

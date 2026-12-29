@@ -1,0 +1,9 @@
+dist
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml
+.trellis
+.claude
+AGENTS.md
+CLAUDE.md

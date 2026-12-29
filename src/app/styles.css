@@ -1,0 +1,39 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: #1f3b2d;
+  color: #f4f1e4;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.screen {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 100%;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  padding: 0.6rem 1.6rem;
+  border: 2px solid currentcolor;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
