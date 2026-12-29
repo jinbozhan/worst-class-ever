@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from '../ui/App.tsx';
+import { App } from './App.tsx';
 import { ErrorBoundary } from '../ui/ErrorBoundary.tsx';
 import { FatalScreen } from '../ui/FatalScreen.tsx';
 import { strings } from '../ui/strings.ts';

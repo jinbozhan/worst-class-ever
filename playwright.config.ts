@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: 'e2e',
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
+  timeout: 60_000,
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {

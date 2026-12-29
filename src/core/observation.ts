@@ -1,0 +1,41 @@
+import type { Vec3 } from './vec.ts';
+
+/**
+ * 旁人能看到的身体状态。不含身份，也不含“是否在作案”：
+ * 手举到嘴边可能是偷吃，也可能只是喝水。
+ */
+export interface Pose {
+  body: 'seated' | 'standing' | 'crawling' | 'stunned' | 'escorted' | 'detained' | 'expelled';
+  action: 'none' | 'handToMouth' | 'lookDown' | 'write' | 'peek';
+}
+
+export type TeacherMotion = 'idle' | 'walk' | 'run' | 'write';
+
+export interface TeacherObservation {
+  self: {
+    pos: Vec3;
+    yaw: number;
+    stamina: number;
+    chalkReady: boolean;
+    writing: boolean;
+    stunned: boolean;
+    /** 正在押送时的目的地 */
+    escortTo: { x: number; z: number } | null;
+  };
+  students: {
+    id: string;
+    /** 看不见时为最后一次看到的位置 */
+    pos: Vec3;
+    /** 看不见时为 null */
+    pose: Pose | null;
+    suspicion: number;
+  }[];
+  heard: { pos: Vec3; loudness: number }[];
+}
+
+export interface PranksterObservation {
+  self: { pos: Vec3; pose: Pose; suspicion: number; seat: { x: number; z: number } };
+  teacher: { pos: Vec3; yaw: number; motion: TeacherMotion };
+  /** 此刻作案会不会被老师看见 */
+  exposed: boolean;
+}

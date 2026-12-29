@@ -1,0 +1,32 @@
+import { idleCommand, type Command } from '../core/command.ts';
+import type { SimEvent } from './context.ts';
+import { createClassroom } from './map/classroom.ts';
+import { createRules, STEP_SEC } from './rules.ts';
+import { createState, PLAYER_ID, TEACHER_ID, type Student } from './state.ts';
+import { step } from './step.ts';
+
+/** 测试用的一局：可直接摆放人物并推进若干秒。 */
+export function createScene() {
+  const map = createClassroom();
+  const rules = createRules('homeroom');
+  const state = createState(map, rules);
+  const find = (id: string): Student => {
+    const s = state.students.find((o) => o.id === id);
+    if (!s) throw new Error(`No student ${id}`);
+    return s;
+  };
+  const run = (sec: number, commands: Record<string, Partial<Command>> = {}): SimEvent[] => {
+    const all = new Map(
+      Object.entries(commands).map(([id, c]) => [
+        id,
+        { ...idleCommand(id === TEACHER_ID ? state.teacher.yaw : 0), ...c },
+      ]),
+    );
+    const events: SimEvent[] = [];
+    for (let i = 0; i < Math.max(1, Math.round(sec / STEP_SEC)); i++) {
+      events.push(...step(state, map, rules, all));
+    }
+    return events;
+  };
+  return { map, rules, state, find, run, player: find(PLAYER_ID), classmate: find('c14') };
+}

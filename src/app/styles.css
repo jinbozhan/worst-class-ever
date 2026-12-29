@@ -37,3 +37,126 @@ button {
   font: inherit;
   cursor: pointer;
 }
+
+.primary {
+  background: #f2cc8f;
+  color: #1f3b2d;
+}
+
+.choices {
+  display: flex;
+  gap: 1rem;
+  border: 1px solid #f4f1e466;
+  border-radius: 0.4rem;
+}
+
+.help {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.8;
+}
+
+.game,
+.game canvas {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000c;
+}
+
+.danger {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 12rem #d0202090;
+}
+
+.top {
+  display: flex;
+  gap: 2rem;
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.bottom p {
+  margin: 0;
+}
+
+.notice {
+  font-size: 1.4rem;
+}
+
+.dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.bar {
+  position: relative;
+  width: 16rem;
+  overflow: hidden;
+  border-radius: 0.3rem;
+  background: #0008;
+  text-align: center;
+}
+
+.bar span {
+  position: relative;
+  z-index: 1;
+}
+
+.bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #4d8f6a;
+}
+
+.bar.alert i {
+  background: #c8402f;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  background: #10201ad9;
+}
+
+.overlay dl {
+  min-width: 14rem;
+}
+
+.overlay dl div {
+  display: flex;
+  justify-content: space-between;
+}

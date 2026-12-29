@@ -1,0 +1,15 @@
+import type { StepContext } from '../context.ts';
+
+export function clockSystem({ state, dt }: StepContext): void {
+  state.step += 1;
+  state.timeLeft = Math.max(0, state.timeLeft - dt);
+  const t = state.teacher;
+  t.chalkCooldown = Math.max(0, t.chalkCooldown - dt);
+  t.boostSec = Math.max(0, t.boostSec - dt);
+  t.stunSec = Math.max(0, t.stunSec - dt);
+  for (const s of state.students) {
+    if (s.status.kind !== 'stunned') continue;
+    s.status.left -= dt;
+    if (s.status.left <= 0) s.status = s.status.resume;
+  }
+}

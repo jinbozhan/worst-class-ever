@@ -1,3 +1,5 @@
+import type { Cue, HudView, Interaction, Outcome } from '../view/project.ts';
+
 /** 全部用户可见文字。名称集中在 brand，公开发布前可一处替换。 */
 export const strings = {
   brand: '最差一届',
@@ -9,9 +11,87 @@ export const strings = {
   noWebgl: '你的浏览器不支持 WebGL2，无法运行游戏。请更新浏览器或开启硬件加速。',
   crashed: '游戏出错了',
   reload: '重新加载',
+  difficulty: '老师',
+  start: '开始上课',
+  help: [
+    '老师背对你时，按住 E 或左键作案；被看见会涨怀疑',
+    '听声音：写字声停了，就是老师要回头了',
+    '被抓后，趁老师写字按住 E 开溜',
+  ],
+  suspicion: '怀疑',
+  detention: '罚站中，还剩',
+  seconds: '秒，到时间就会被请出教室',
+  paused: '暂停',
+  resume: '继续',
+  quit: '回到首页',
+  result: '结算',
+  win: '你赢了',
+  lose: '老师赢了',
+  score: '得分',
+  snacks: '偷吃',
+  phones: '玩手机',
+  caught: '被抓',
+  escapes: '开溜',
+  seed: '种子',
+  again: '再来一局',
+  sameSeed: '重玩这一局',
 } as const;
 
 export const REFERENCE_PROJECT = {
   name: 'charlesnty612/worst-class-ever',
   url: 'https://github.com/charlesnty612/worst-class-ever',
 } as const;
+
+export const DIFFICULTIES = [
+  { id: 'intern', name: '实习老师' },
+  { id: 'homeroom', name: '班主任' },
+  { id: 'dean', name: '教导主任' },
+] as const;
+
+export type DifficultyId = (typeof DIFFICULTIES)[number]['id'];
+
+export const OUTCOMES: Record<Outcome['reason'], string> = {
+  targetReached: '目标分达成，这节课没白上',
+  timeUp: '下课了，分数还差一点',
+  allExpelled: '你被请出了教室',
+};
+
+export function promptFor(interaction: Interaction): string {
+  if (interaction.kind === 'escape') {
+    return interaction.ready ? '按住 E 开溜' : '等老师写字时再溜';
+  }
+  return interaction.task === 'snack' ? '按住 E 偷吃' : '按住 E 玩手机';
+}
+
+export function controlsFor(hud: HudView): string {
+  switch (hud.body) {
+    case 'seated':
+      return 'C 趴下 · F 起身 · 右键 记笔记（怀疑消得更快）';
+    case 'standing':
+      return `WASD 走动 · C 趴下${hud.canSit ? ' · F 坐下' : ''}`;
+    case 'crawling':
+      return `WASD 爬行 · C 站起 · 右键 探头${hud.canSit ? ' · F 坐下' : ''}`;
+    case 'stunned':
+      return '被粉笔打晕了！';
+    case 'escorted':
+      return '正被押去罚站';
+    default:
+      return '';
+  }
+}
+
+export function noticeFor(cue: Cue): string | null {
+  if (!cue.mine) return null;
+  switch (cue.kind) {
+    case 'taskDone':
+      return '得手了！';
+    case 'standBlocked':
+      return '头顶有桌子，站不起来';
+    case 'arrested':
+      return '被抓住了！';
+    case 'escaped':
+      return '溜了！扣一点分，快回座位';
+    default:
+      return null;
+  }
+}
