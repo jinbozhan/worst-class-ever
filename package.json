@@ -15,6 +15,7 @@
     "dev": "vite",
     "build": "vite build && node scripts/check-size.mjs",
     "preview": "vite preview",
+    "serve": "node --env-file-if-exists=.env tools/serve/run.ts",
     "format": "prettier --write .",
     "typecheck": "tsc -p tsconfig.pure.json && tsc -p tsconfig.app.json && tsc -p tsconfig.node.json",
     "lint": "eslint . --max-warnings 0",
