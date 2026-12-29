@@ -10,10 +10,9 @@ interface Props {
   onSettings: (settings: Settings) => void;
   touch: boolean;
   onStart: (side: Side, difficulty: DifficultyId) => void;
-  onAbout: () => void;
 }
 
-export function MenuScreen({ settings, onSettings, touch, onStart, onAbout }: Props) {
+export function MenuScreen({ settings, onSettings, touch, onStart }: Props) {
   const [side, setSide] = useState<Side>('prankster');
   const [difficulty, setDifficulty] = useState<DifficultyId>('homeroom');
   return (
@@ -45,9 +44,6 @@ export function MenuScreen({ settings, onSettings, touch, onStart, onAbout }: Pr
         ))}
       </ul>
       <SettingsPanel settings={settings} onChange={onSettings} />
-      <button type="button" onClick={onAbout}>
-        {strings.about}
-      </button>
     </main>
   );
 }

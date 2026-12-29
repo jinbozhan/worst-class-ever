@@ -13,7 +13,6 @@ import type {
 export const strings = {
   brand: '最差一届',
   tagline: '老师一转身就开干，老师一回头就装乖',
-  about: '关于',
   loading: '正在准备教室…',
   settings: '设置',
   volume: '音量',
@@ -39,9 +38,6 @@ export const strings = {
   touchChalk: '粉笔',
   touchArrest: '抓人',
   rotate: '请把手机横过来玩',
-  back: '返回',
-  creditPrefix: '玩法与数值参考自开源项目 ',
-  creditSuffix: '（MIT 许可），代码重新实现。',
   noWebgl: '你的浏览器不支持 WebGL2，无法运行游戏。请更新浏览器或开启硬件加速。',
   crashed: '游戏出错了',
   reload: '重新加载',
@@ -78,11 +74,6 @@ export const strings = {
   seed: '种子',
   again: '再来一局',
   sameSeed: '重玩这一局',
-} as const;
-
-export const REFERENCE_PROJECT = {
-  name: 'charlesnty612/worst-class-ever',
-  url: 'https://github.com/charlesnty612/worst-class-ever',
 } as const;
 
 export const DIFFICULTIES = [
