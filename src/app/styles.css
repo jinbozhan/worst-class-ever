@@ -220,3 +220,10 @@ button {
 .urgent {
   color: #ffb03b;
 }
+
+.note {
+  position: absolute;
+  right: 1rem;
+  bottom: 12rem;
+  margin: 0;
+}

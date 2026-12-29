@@ -51,7 +51,14 @@ export class Match {
     this.mates = new Map(
       this.state.students
         .filter((s) => s.role === 'prankster')
-        .map((s) => [s.id, new StudentBot(MATE, deriveRng(config.seed, s.id), this.nav)]),
+        .map((s) => [
+          s.id,
+          new StudentBot(
+            { ...MATE, errands: config.side === 'teacher' },
+            deriveRng(config.seed, s.id),
+            this.nav,
+          ),
+        ]),
     );
   }
 
@@ -65,6 +72,7 @@ export class Match {
       eyeHeight: heights.teacherEye,
       boardSpot: this.map.boardSpot,
       patrolRoute: this.map.patrolRoute,
+      officeRoute: this.map.officeRoute,
     };
   }
 

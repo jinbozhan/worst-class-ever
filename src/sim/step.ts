@@ -6,6 +6,7 @@ import type { GameState } from './state.ts';
 import { clockSystem } from './systems/clock.ts';
 import { controlSystem } from './systems/control.ts';
 import { detentionSystem } from './systems/detention.ts';
+import { doorSystem } from './systems/doors.ts';
 import { fidgetSystem } from './systems/fidget.ts';
 import { interactionSystem } from './systems/interaction.ts';
 import { itemSystem } from './systems/items.ts';
@@ -27,6 +28,7 @@ const SYSTEMS: readonly ((ctx: StepContext) => void)[] = [
   itemSystem,
   projectileSystem,
   fidgetSystem,
+  doorSystem,
   detentionSystem,
   radarSystem,
   perceptionSystem,

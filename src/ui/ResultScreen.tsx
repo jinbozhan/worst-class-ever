@@ -13,6 +13,7 @@ export function ResultScreen({ result, seed, onRestart, onQuit }: Props) {
     [strings.score, `${result.score} / ${result.targetScore}`],
     [strings.snacks, result.snacks],
     [strings.phones, result.phones],
+    [strings.specials, result.specials],
     [strings.caught, result.caught],
     [strings.escapes, result.escapes],
     [strings.seed, seed],

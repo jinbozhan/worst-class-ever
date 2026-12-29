@@ -25,6 +25,10 @@ const BINDINGS: Record<'prankster' | 'teacher', Bindings> = {
       Digit1: { pressed: Pressed.throwPlane },
       Digit2: { pressed: Pressed.throwSmoke },
       Digit3: { pressed: Pressed.throwFlash },
+      Digit4: { pressed: Pressed.useSpray },
+      Digit5: { pressed: Pressed.throwDart },
+      Digit6: { pressed: Pressed.usePliers },
+      KeyG: { held: Held.passNote },
     },
     left: { held: Held.interact },
     // 坐着记笔记，趴着探头，由规则按姿态取用

@@ -37,7 +37,7 @@ function matesBeingRescued(ctx: StepContext): Set<string> {
   for (const s of ctx.state.students) {
     if (s.status.kind !== 'free' || !has(commandFor(ctx, s.id, s.yaw).held, Held.interact))
       continue;
-    const target = resolveInteraction(ctx.state, ctx.rules, s);
+    const target = resolveInteraction(ctx.state, ctx.map, ctx.rules, s);
     if (target?.kind === 'rescue') out.add(target.mate);
   }
   return out;

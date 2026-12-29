@@ -5,8 +5,19 @@ export type Difficulty = 'intern' | 'homeroom' | 'dean';
 
 export const STEP_SEC = 1 / 60;
 
+const SILENT = { soundEverySec: Infinity, loudness: 0, radius: 0 };
+
+const TASKS = {
+  snack: { sec: 4, score: 120, soundEverySec: 1, loudness: 60, radius: 5.5 },
+  phone: { sec: 6, score: 160, soundEverySec: 2, loudness: 45, radius: 3.5 },
+  note: { sec: 2, score: 180, soundEverySec: 2, loudness: 45, radius: 4 },
+  chalkSwap: { sec: 3, score: 220, ...SILENT },
+  lunch: { sec: 5, score: 350, ...SILENT },
+  pliers: { sec: 0.5, score: 0, ...SILENT },
+};
+
 const BASE = {
-  match: { durationSec: 240, targetScore: { prankster: 9800, teacher: 8600 } },
+  match: { durationSec: 240, targetScore: { prankster: 9800, teacher: 8800 } },
   bodies: {
     stand: { radius: 0.28, height: 1.6 },
     crawl: { radius: 0.18, height: 0.5 },
@@ -28,10 +39,14 @@ const BASE = {
     peekHead: 1.15,
   },
   student: { standSpeed: 2.8, crawlSpeed: 1.4, sitRange: 0.8, chalkStunSec: 2.5 },
-  tasks: {
-    snack: { sec: 4, score: 120, soundEverySec: 1, loudness: 60, radius: 5.5 },
-    phone: { sec: 6, score: 160, soundEverySec: 2, loudness: 45, radius: 3.5 },
-  },
+  tasks: TASKS,
+  /** 全队每局的次数上限，未列出的不限 */
+  taskLimit: { note: 3, chalkSwap: 1, lunch: 1, pliers: 1 } as Partial<
+    Record<keyof typeof TASKS, number>
+  >,
+  note: { mateDistance: 1.5, cooldownSec: 8 },
+  spotRange: { chalkBox: 1, lunch: 1.2, pliers: 0.9 },
+  door: { range: 1.2, closeSec: 2, sound: { loudness: 35, radius: 4 } },
   teacher: {
     walkSpeed: 2.4,
     sprintSpeed: 4.2,
@@ -70,11 +85,14 @@ const BASE = {
   music: { lastSec: 80, playerMult: 1.5 },
   items: {
     gravity: 9.8,
-    stock: { plane: 3, smoke: 2, flash: 1 },
-    speed: { plane: 11, smoke: 10, flash: 12 },
+    stock: { plane: 3, smoke: 2, flash: 1, spray: 1, dart: 1, pliers: 0 },
+    speed: { plane: 11, smoke: 10, flash: 12, dart: 16 },
     planeSound: { loudness: 75, radius: 7 },
     smoke: { radius: 2.2, sec: 6 },
     flash: { radius: 6, blindSec: 3 },
+    spray: { sec: 6 },
+    dart: { stunSec: 4 },
+    pliers: { range: 1.6, stunSec: 5, cooldownSec: 0.4, yelp: { loudness: 75, radius: 7 } },
   },
   /** 普通同学的无辜动作。喝水须短到单次不会引发追捕 */
   fidget: {
@@ -85,6 +103,8 @@ const BASE = {
   suspicion: {
     max: 100,
     handToMouthPerSec: 90,
+    /** 交头接耳、传纸条 */
+    whisperPerSec: 45,
     standingPerSec: 80,
     crawlingPerSec: 60,
     decayPerSec: 12,
@@ -99,6 +119,7 @@ const BASE = {
   },
   teacherAi: {
     lectureSec: 4,
+    officeProb: 0.35,
     patrolSec: [4, 10] as readonly [number, number],
     boardSec: [5, 7] as readonly [number, number],
     boardDueSec: 14,

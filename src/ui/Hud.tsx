@@ -42,6 +42,11 @@ function StudentHud({ hud, notice }: { hud: StudentHudView; notice: string | nul
           </li>
         ))}
       </ul>
+      {hud.notesLeft > 0 && (
+        <p className={`note ${hud.canPassNote ? '' : 'empty'}`}>
+          {strings.note} × {hud.notesLeft}
+        </p>
+      )}
       <div className="dot" />
       <div className="bottom">
         {notice && <p className="notice">{notice}</p>}
@@ -50,6 +55,12 @@ function StudentHud({ hud, notice }: { hud: StudentHudView; notice: string | nul
             {strings.detention} {Math.ceil(hud.detentionLeft)} {strings.seconds}
           </p>
         )}
+        {hud.hiddenSec > 0 && (
+          <p>
+            {strings.hidden} {Math.ceil(hud.hiddenSec)}
+          </p>
+        )}
+        {hud.noteProgress > 0 && <Bar label={strings.passing} value={hud.noteProgress} />}
         {interaction && <Bar label={promptFor(interaction)} value={interaction.progress} />}
         <p className="controls">{controlsFor(hud)}</p>
       </div>

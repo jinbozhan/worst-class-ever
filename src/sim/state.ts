@@ -4,8 +4,9 @@ import type { Vec3 } from '../core/vec.ts';
 import { floorHeight, type GameMap } from './map/classroom.ts';
 import type { Rules, Side } from './rules.ts';
 
-export type TaskId = 'snack' | 'phone';
-export type ItemId = 'plane' | 'smoke' | 'flash';
+export type TaskId = keyof Rules['tasks'];
+export type ThrownItem = keyof Rules['items']['speed'];
+export type ItemId = keyof Rules['items']['stock'];
 export type FidgetId = 'drink' | 'raiseHand' | 'bend' | 'whisper';
 
 export type StudentStatus =
@@ -29,6 +30,8 @@ export interface Student {
   status: StudentStatus;
   task: { id: TaskId; sec: number; active: boolean };
   noting: boolean;
+  /** 隐身喷雾剩余秒数 */
+  hiddenSec: number;
   peeking: boolean;
   /** 普通同学的无辜动作：正在做的，或距下一次的秒数 */
   fidget: { id: FidgetId | null; left: number };
@@ -62,7 +65,7 @@ export interface Teacher {
 }
 
 export interface Projectile {
-  kind: 'chalk' | 'eraser' | ItemId;
+  kind: 'chalk' | 'eraser' | ThrownItem;
   pos: Vec3;
   vel: Vec3;
   /** 剩余飞行秒数 */
@@ -99,6 +102,9 @@ export interface GameState {
   students: Student[];
   projectiles: Projectile[];
   smokes: Smoke[];
+  noteCooldown: number;
+  pliersCooldown: number;
+  doors: { open: boolean; idleSec: number }[];
 }
 
 export const TEACHER_ID = 'teacher';
@@ -113,7 +119,7 @@ export function createState(map: GameMap, rules: Rules, seed: number, side: Side
     step: 0,
     timeLeft: rules.match.durationSec,
     score: 0,
-    tasksDone: { snack: 0, phone: 0 },
+    tasksDone: { snack: 0, phone: 0, note: 0, chalkSwap: 0, lunch: 0, pliers: 0 },
     escapes: 0,
     outcome: null,
     controlled: side === 'teacher' ? TEACHER_ID : studentId(firstPrankster.index),
@@ -149,6 +155,9 @@ export function createState(map: GameMap, rules: Rules, seed: number, side: Side
     ),
     projectiles: [],
     smokes: [],
+    noteCooldown: 0,
+    pliersCooldown: 0,
+    doors: map.doors.map(() => ({ open: false, idleSec: 0 })),
   };
 }
 
@@ -172,6 +181,7 @@ function createStudent(
     status: { kind: 'seated', seat: seat.index },
     task: { id: 'snack', sec: 0, active: false },
     noting: false,
+    hiddenSec: 0,
     peeking: false,
     fidget: { id: null, left: firstFidgetSec },
     studious: seat.index % 3 !== 0,

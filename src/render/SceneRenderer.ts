@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { angleDelta, type Vec3 } from '../core/vec.ts';
 import { TEACHER, type FigureView, type GameMap, type WorldView } from '../view/project.ts';
 import { Figure } from './Figure.ts';
-import { buildRoom } from './room.ts';
+import { buildRoom, type Room } from './room.ts';
 
 const SHIRTS = [0x5b8def, 0xe07a5f, 0x81b29a, 0xf2cc8f, 0x9d79bc, 0x6fb3b8];
 const HAIRS = [0x2a211c, 0x3d2b1f, 0x1c1c22];
@@ -19,13 +19,14 @@ const PROJECTILE_COLORS = {
   plane: 0xfff3b0,
   smoke: 0x6d7278,
   flash: 0x9fe8ff,
+  dart: 0x39d98a,
 };
 
 export class SceneRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 40);
-  private readonly room: ReturnType<typeof buildRoom>;
+  private readonly room: Room;
   private readonly teacher = new Figure(TEACHER_LOOK);
   private readonly students = new Map<string, Figure>();
   private readonly projectiles = instances(
@@ -99,6 +100,7 @@ export class SceneRenderer {
     timeSec: number,
     dt: number,
   ): void {
+    this.room.update(next);
     const { teacher: t } = next;
     place(this.teacher.root, prev.teacher, t, alpha);
     this.teacher.setPose(
@@ -111,7 +113,7 @@ export class SceneRenderer {
       place(figure.root, prev.students[i] ?? s, s, alpha);
       figure.setPose(s.pose.body, s.pose.action, timeSec);
       figure.setExtras(s.marked, s.prop);
-      if (s.id === next.self.id) figure.root.visible = false;
+      if (s.id === next.self.id || s.hidden) figure.root.visible = false;
     });
     this.drawEffects(next);
 

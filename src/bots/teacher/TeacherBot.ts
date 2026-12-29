@@ -9,6 +9,7 @@ import type { TeacherConfig } from './config.ts';
 type Mode =
   | { kind: 'lecture' }
   | { kind: 'patrol'; sec: number }
+  | { kind: 'office'; leg: number }
   | { kind: 'board'; sec: number; feint: boolean; written: number; looked: number }
   | { kind: 'investigate'; at: Vec3; looked: number }
   | { kind: 'chase'; target: string; unseen: number }
@@ -75,9 +76,14 @@ export class TeacherBot {
     if (this.startChase(obs, dt)) return;
     if (this.startInvestigation(obs)) return;
     if (mode.kind === 'board' || mode.kind === 'escort') return;
+    if (mode.kind === 'office') {
+      if (mode.leg >= cfg.officeRoute.length) this.enterBoard();
+      return;
+    }
     if (this.sinceBoard >= cfg.boardDueSec || obs.self.stamina < cfg.lowStamina) this.enterBoard();
     else if (mode.kind === 'lecture' && this.modeSec >= cfg.lectureSec) {
-      this.enter({ kind: 'patrol', sec: range(this.rng, ...cfg.patrolSec) });
+      if (chance(this.rng, cfg.officeProb)) this.enter({ kind: 'office', leg: 0 });
+      else this.enter({ kind: 'patrol', sec: range(this.rng, ...cfg.patrolSec) });
     } else if (mode.kind === 'patrol' && this.modeSec >= mode.sec) this.enterBoard();
     else if (mode.kind === 'investigate' && this.investigationOver(mode)) {
       this.enter({ kind: 'lecture' });
@@ -155,6 +161,12 @@ export class TeacherBot {
       }
       case 'patrol':
         return this.actPatrol(self, dt);
+      case 'office': {
+        const goal = cfg.officeRoute[mode.leg];
+        if (!goal) return command(idle(self.yaw));
+        if (distance2d(self.pos, goal) <= ARRIVED) mode.leg += 1;
+        return this.walk(self, goal, dt);
+      }
       case 'board':
         return this.actBoard(mode, self, dt);
       case 'investigate': {

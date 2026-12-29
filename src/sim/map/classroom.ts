@@ -3,7 +3,7 @@ import type { Box } from '../../core/geometry.ts';
 import type { NavBounds } from '../../core/nav.ts';
 
 export const CELL = 0.125;
-export const NAV_BOUNDS: NavBounds = { minX: -2.5, minZ: -0.25, maxX: 10.5, maxZ: 12 };
+export const NAV_BOUNDS: NavBounds = { minX: -2.5, minZ: -0.25, maxX: 10.5, maxZ: 15.25 };
 
 const ROOM = { width: 10.25, depth: 11.75 };
 const WALL = { thickness: 0.25, height: 3 };
@@ -12,6 +12,11 @@ const DOOR_HEIGHT = 2.1;
 const DOORS = [
   { minZ: 1.5, maxZ: 2.5 },
   { minZ: 9.75, maxZ: 10.75 },
+];
+const OFFICE = { minZ: 12, maxX: 2.75, maxZ: 15 };
+const OFFICE_DOORS = [
+  { minX: -1.75, maxX: -0.75 },
+  { minX: 0.75, maxX: 1.75 },
 ];
 const DESK = {
   cols: 6,
@@ -40,16 +45,23 @@ export interface Seat {
   owner: 'classmate' | 'prankster' | 'none';
 }
 
+/** 需要走过去才能做的事 */
+export type Spot = 'chalkBox' | 'lunch' | 'pliers';
+
 export interface GameMap {
   boxes: readonly Box[];
   /** boxes 中挡视线的部分 */
   sightBlockers: readonly Box[];
+  /** 办公室自动门，关着时挡视线和投掷物 */
+  doors: readonly Box[];
   seats: readonly Seat[];
   podium: { minX: number; maxX: number; minZ: number; maxZ: number; height: number };
   /** 老师写板书的站位 */
   boardSpot: { x: number; z: number };
   detentionZones: readonly { x: number; z: number }[];
   patrolRoute: readonly { x: number; z: number }[];
+  officeRoute: readonly { x: number; z: number }[];
+  spots: Record<Spot, { x: number; y: number; z: number }>;
   /** 教室后方的监控探头，朝前俯视 */
   cameras: readonly { x: number; y: number; z: number }[];
 }
@@ -65,10 +77,13 @@ export function createClassroom(): GameMap {
       hasBooks: (col + row * 2) % 3 !== 0,
     };
   });
-  const boxes = [...wallBoxes(), ...desks.flatMap(deskBoxes)];
+  const boxes = [...wallBoxes(), ...officeFurniture(), ...desks.flatMap(deskBoxes)];
   return {
     boxes,
     sightBlockers: boxes.filter((b) => b.kind !== 'deskLeg'),
+    doors: OFFICE_DOORS.map((d) =>
+      box('door', [d.minX, 0, ROOM.depth + 0.08], [d.maxX, DOOR_HEIGHT, OFFICE.minZ - 0.08]),
+    ),
     seats: desks.map((d) => ({
       index: d.index,
       x: d.minX + DESK.width / 2,
@@ -92,6 +107,18 @@ export function createClassroom(): GameMap {
       { x: 9.75, z: 5 },
       { x: 5, z: 2.2 },
     ],
+    officeRoute: [
+      { x: 0.5, z: 10.6 },
+      { x: 1.25, z: 13 },
+      { x: -1.25, z: 13.2 },
+      { x: -1.25, z: 10.5 },
+      { x: 0.5, z: 10.2 },
+    ],
+    spots: {
+      chalkBox: { x: 5.125, y: 1.1, z: 0.15 },
+      lunch: { x: 0.25, y: 0.75, z: 14.05 },
+      pliers: { x: 1.96, y: 1.1, z: 13 },
+    },
     cameras: [
       { x: 0.6, y: 2.6, z: 11.3 },
       { x: 9.65, y: 2.6, z: 11.3 },
@@ -127,10 +154,20 @@ function wallBoxes(): Box[] {
   const divider = (z0: number, z1: number, y0 = 0) => box('wall', [-t, y0, z0], [0, height, z1]);
   const out = [
     box('wall', [minX, 0, minZ], [maxX, height, 0]),
-    box('wall', [minX, 0, ROOM.depth], [maxX, height, maxZ]),
+    box('wall', [minX, 0, OFFICE.maxZ], [maxX, height, maxZ]),
+    // 办公室以东没有房间，整块填实
+    box('wall', [OFFICE.maxX, 0, ROOM.depth], [maxX, height, OFFICE.maxZ]),
     box('wall', [ROOM.width, 0, 0], [maxX, height, ROOM.depth]),
-    box('wall', [minX, 0, 0], [CORRIDOR_MIN_X, height, ROOM.depth]),
+    box('wall', [minX, 0, 0], [CORRIDOR_MIN_X, height, OFFICE.maxZ]),
   ];
+  const back = (x0: number, x1: number, y0 = 0) =>
+    box('wall', [x0, y0, ROOM.depth], [x1, height, OFFICE.minZ]);
+  let x = CORRIDOR_MIN_X;
+  for (const door of OFFICE_DOORS) {
+    out.push(back(x, door.minX), back(door.minX, door.maxX, DOOR_HEIGHT));
+    x = door.maxX;
+  }
+  out.push(back(x, OFFICE.maxX));
   let z = 0;
   for (const door of DOORS) {
     out.push(divider(z, door.minZ), divider(door.minZ, door.maxZ, DOOR_HEIGHT));
@@ -138,6 +175,13 @@ function wallBoxes(): Box[] {
   }
   out.push(divider(z, ROOM.depth));
   return out;
+}
+
+function officeFurniture(): Box[] {
+  return [
+    box('furniture', [-0.5, 0, 13.9], [1, 0.75, 14.6]),
+    box('furniture', [2, 0, 12.5], [2.75, 1.8, 13.5]),
+  ];
 }
 
 function deskBoxes(d: { minX: number; minZ: number; hasBooks: boolean }): Box[] {

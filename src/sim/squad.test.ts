@@ -68,6 +68,36 @@ describe('小队', () => {
   });
 });
 
+it('趴在罚站的队友旁按 E 只救人，不会同时玩手机', () => {
+  const scene = createScene();
+  const caught = detain(scene, 's16');
+  standBeside(scene.player, caught);
+  scene.player.status = { kind: 'free', stance: 'crawl' };
+  scene.run(0.8, { s13: { held: Held.interact } });
+  expect(caught.status).toMatchObject({ kind: 'detained' });
+  expect(scene.player.task.sec).toBe(0);
+});
+
+it('连续抓到四人，各站各的位置，不会重叠', () => {
+  const scene = createScene();
+  const { teacher } = scene.state;
+  for (const id of ['s13', 's16', 's22', 's25']) {
+    const s = scene.find(id);
+    s.status = { kind: 'stunned', left: 2, resume: { kind: 'seated', seat: s.seat } };
+    s.pos = { ...teacher.pos, x: teacher.pos.x + 0.5 };
+    scene.run(0.01, { teacher: { pressed: Pressed.arrest } });
+    const { status } = scene.find(id);
+    const zone = status.kind === 'escorted' ? scene.map.detentionZones[status.zone] : undefined;
+    if (!zone) throw new Error('Not escorted');
+    teacher.pos = { x: zone.x, y: 0, z: zone.z };
+    scene.run(0.01);
+  }
+  const spots = scene.state.students
+    .filter((s) => s.status.kind === 'detained')
+    .map((s) => `${s.pos.x},${s.pos.z}`);
+  expect(new Set(spots).size).toBe(4);
+});
+
 describe('音乐阶段', () => {
   it('只有玩家亲手完成的任务加成，挂机靠队友没有好处', () => {
     const scoreBy = (id: string) => {

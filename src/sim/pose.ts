@@ -9,12 +9,21 @@ const FIDGET_ACTION = {
   bend: 'bend',
   whisper: 'whisper',
 } as const;
+const TASK_ACTION = {
+  snack: 'handToMouth',
+  lunch: 'handToMouth',
+  phone: 'lookDown',
+  chalkSwap: 'lookDown',
+  pliers: 'lookDown',
+  // 与同学交头接耳看起来一样
+  note: 'whisper',
+} as const;
 const FREE_BODY = { stand: 'standing', crawl: 'crawling' } as const;
 
 export function poseOf(s: Student): Pose {
   const { status } = s;
   const body = status.kind === 'free' ? FREE_BODY[status.stance] : status.kind;
-  if (s.task.active) return { body, action: s.task.id === 'snack' ? 'handToMouth' : 'lookDown' };
+  if (s.task.active) return { body, action: TASK_ACTION[s.task.id] };
   if (s.noting) return { body, action: 'write' };
   if (s.peeking) return { body, action: 'peek' };
   return { body, action: s.fidget.id ? FIDGET_ACTION[s.fidget.id] : 'none' };
@@ -25,7 +34,7 @@ export function suspiciousPoints(pose: Pose, pos: Vec3, h: Rules['heights']): Ve
   const at = (y: number) => ({ x: pos.x, y: pos.y + y, z: pos.z });
   switch (pose.body) {
     case 'seated':
-      return pose.action === 'handToMouth' ? [at(h.handToMouth)] : [];
+      return pose.action === 'handToMouth' || pose.action === 'whisper' ? [at(h.handToMouth)] : [];
     case 'standing':
       return [at(h.standEye), at(h.standTorso)];
     case 'crawling':

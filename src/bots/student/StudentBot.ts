@@ -21,6 +21,8 @@ export interface StudentBotConfig {
   restSec: number;
   /** 被盯着这么久后，钻到桌底玩手机 */
   hideAfterSec: number;
+  /** 是否传纸条、离座去偷午饭和换粉笔 */
+  errands: boolean;
   walkSpeed: number;
   crawlSpeed: number;
 }
@@ -32,6 +34,11 @@ const RESCUE_RANGE = 1.1;
 /** 老师离罚站的人这么远才敢去救，近到 ABORT 就撤 */
 const RESCUE_START = 4.5;
 const RESCUE_ABORT = 2.5;
+/** 老师离目标和自己都这么远才离座，近到 ABORT 就放弃 */
+const ERRAND_START = 6;
+const ERRAND_ABORT = 3;
+const ERRAND_RANGE = 0.85;
+const ERRAND_COOLDOWN_SEC = 20;
 const RESCUE_COOLDOWN_SEC = 5;
 const PLANE_COOLDOWN_SEC = 10;
 /** 朝教室后方近处扔，落点仍在讲台听得到的范围内 */
@@ -48,6 +55,8 @@ export class StudentBot {
   private lastProgress = 0;
   private watched = 0;
   private hiding = false;
+  private errand: { x: number; z: number } | null = null;
+  private errandCooldown = ERRAND_COOLDOWN_SEC;
   private rescuing: string | null = null;
   private rescueCooldown = 0;
   private planeCooldown = 0;
@@ -70,6 +79,7 @@ export class StudentBot {
     const { body } = obs.self.pose;
     this.rescueCooldown -= dt;
     this.planeCooldown -= dt;
+    this.errandCooldown -= dt;
     // 被押走后位置和姿态都变了，旧路线不能再用
     if (!FREE_BODIES.includes(body)) this.nav.reset();
     if (body === 'detained') {
@@ -80,6 +90,8 @@ export class StudentBot {
     const helping = mate && this.help(obs, mate, dt);
     if (helping) return helping;
     this.rescuing = null;
+    const running = this.cfg.errands && this.runErrand(obs, dt);
+    if (running) return running;
     if (body === 'seated') return this.sit(obs, dt);
     return this.hiding && body === 'crawling' ? this.hide(obs, dt) : this.goHome(obs, dt);
   }
@@ -108,6 +120,36 @@ export class StudentBot {
     return this.crawl(self.pos, mate.pos, dt);
   }
 
+  /** 趁老师走远，由离目标最近的人爬过去。 */
+  private runErrand(obs: PranksterObservation, dt: number): Command | null {
+    const { self, teacher } = obs;
+    const current = this.errand;
+    if (current) {
+      const gone = !obs.errands.some((e) => distance2d(e, current) < 0.01);
+      const danger =
+        distance2d(self.pos, teacher.pos) < ERRAND_ABORT || self.suspicion > this.cfg.stopAt;
+      if (gone || danger) {
+        this.errand = null;
+        this.errandCooldown = ERRAND_COOLDOWN_SEC;
+        return null;
+      }
+      if (self.pose.body !== 'crawling') return press(Pressed.crawl);
+      if (distance2d(self.pos, current) <= ERRAND_RANGE) return hold(Held.interact);
+      return this.crawl(self.pos, current, dt);
+    }
+    if (this.errandCooldown > 0 || obs.exposed || self.pose.body !== 'seated') return null;
+    this.errand =
+      obs.errands.find(
+        (e) =>
+          distance2d(teacher.pos, e) > ERRAND_START &&
+          distance2d(teacher.pos, self.pos) > ERRAND_START &&
+          !obs.mates.some(
+            (m) => FREE_BODIES.includes(m.body) && distance2d(m.pos, e) < distance2d(self.pos, e),
+          ),
+      ) ?? null;
+    return null;
+  }
+
   private throwPlane(obs: PranksterObservation): Command | null {
     if (obs.planes <= 0 || this.planeCooldown > 0 || obs.self.pose.body !== 'seated') return null;
     this.planeCooldown = PLANE_COOLDOWN_SEC;
@@ -124,7 +166,8 @@ export class StudentBot {
       this.working = false;
       return press(Pressed.crawl);
     }
-    return hold(this.sneak(obs, dt) ? Held.interact : Held.note);
+    if (!this.sneak(obs, dt)) return hold(Held.note);
+    return hold(this.cfg.errands && obs.canPassNote ? Held.passNote : Held.interact);
   }
 
   /** 桌底被看见、老师走近或玩够一次，就坐回去。 */

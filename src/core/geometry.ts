@@ -4,7 +4,7 @@ import type { Vec3 } from './vec.ts';
 export interface Box {
   min: Vec3;
   max: Vec3;
-  kind: 'wall' | 'deskTop' | 'deskPanel' | 'deskLeg' | 'books';
+  kind: 'wall' | 'deskTop' | 'deskPanel' | 'deskLeg' | 'books' | 'furniture' | 'door';
 }
 
 /** 挡视线的球体，用于烟雾 */

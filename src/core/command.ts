@@ -18,6 +18,7 @@ export const Held = {
   note: 4,
   sprint: 8,
   write: 16,
+  passNote: 32,
 } as const;
 
 export const Pressed = {
@@ -32,6 +33,9 @@ export const Pressed = {
   throwEraser: 256,
   rollCall: 512,
   radar: 1024,
+  useSpray: 2048,
+  throwDart: 4096,
+  usePliers: 8192,
 } as const;
 
 export function idleCommand(yaw = 0): Command {

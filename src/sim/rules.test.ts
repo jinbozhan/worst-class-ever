@@ -43,7 +43,7 @@ describe('作案', () => {
     const scene = createScene();
     scene.run(0.02, { s13: { pressed: Pressed.crawl } });
     scene.run(6.1, { s13: { held: Held.interact } });
-    expect(scene.state.tasksDone).toEqual({ snack: 0, phone: 1 });
+    expect(scene.state.tasksDone).toMatchObject({ snack: 0, phone: 1 });
   });
 
   it('作案时不能同时记笔记，否则一直按着记笔记没有代价', () => {

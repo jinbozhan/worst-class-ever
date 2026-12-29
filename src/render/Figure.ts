@@ -59,6 +59,7 @@ export class Figure {
     this.props = {
       cup: this.box([0.09, 0.15, 0.09], 0xffffff, [0, hand, 0]),
       snack: this.box([0.16, 0.08, 0.1], 0xff8c1a, [0, hand, 0]),
+      note: this.box([0.1, 0.01, 0.08], 0xfdf6d8, [0, hand, 0]),
       phone: this.box([0.09, 0.02, 0.17], 0x8fd3ff, [0, hand, 0]),
     };
     this.arm.add(...Object.values(this.props));

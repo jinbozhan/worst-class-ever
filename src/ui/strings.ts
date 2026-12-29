@@ -5,6 +5,7 @@ import type {
   Outcome,
   Side,
   StudentHudView,
+  TaskId,
   TeacherHudView,
 } from '../view/project.ts';
 
@@ -34,6 +35,7 @@ export const strings = {
     '听声音：写字声停了，就是老师要回头了',
     '被抓后，趁老师写字按住 E 开溜；队友也能过来救',
     'Q 切换队友，1 纸飞机引开老师，2 烟雾弹挡视线，3 闪光弹致盲',
+    '讲台上的粉笔盒、后门外办公室里的午饭值更多分；办公室柜子上有钳子',
     '最后 80 秒响起音乐，亲手得手 ×1.5 分',
   ],
   suspicion: '怀疑',
@@ -50,6 +52,10 @@ export const strings = {
   score: '得分',
   snacks: '偷吃',
   phones: '玩手机',
+  specials: '特殊任务',
+  note: 'G 传纸条',
+  passing: '传纸条中',
+  hidden: '隐身中',
   caught: '被抓',
   escapes: '开溜',
   seed: '种子',
@@ -92,12 +98,21 @@ export const OUTCOMES: Record<Outcome['reason'], string> = {
   allDetained: '捣蛋学生全在罚站，没人能救了',
 };
 
+const TASK_PROMPTS: Record<TaskId, string> = {
+  snack: '按住 E 偷吃',
+  phone: '按住 E 玩手机',
+  note: '按住 G 传纸条',
+  chalkSwap: '按住 E 调包粉笔',
+  lunch: '按住 E 偷吃老师的午饭',
+  pliers: '按住 E 拿走钳子',
+};
+
 export function promptFor(interaction: Interaction): string {
   if (interaction.kind === 'escape') {
     return interaction.ready ? '按住 E 开溜' : '等老师写字时再溜';
   }
   if (interaction.kind === 'rescue') return '按住 E 救队友';
-  return interaction.task === 'snack' ? '按住 E 偷吃' : '按住 E 玩手机';
+  return TASK_PROMPTS[interaction.task];
 }
 
 export function controlsFor(hud: StudentHudView): string {
@@ -165,6 +180,9 @@ export const ITEMS: readonly { id: ItemId; key: string; name: string }[] = [
   { id: 'plane', key: '1', name: '纸飞机' },
   { id: 'smoke', key: '2', name: '烟雾弹' },
   { id: 'flash', key: '3', name: '闪光弹' },
+  { id: 'spray', key: '4', name: '隐身喷雾' },
+  { id: 'dart', key: '5', name: '麻醉针' },
+  { id: 'pliers', key: '6', name: '钳子' },
 ];
 
 const BODY_NAMES: Record<StudentHudView['body'], string> = {
@@ -197,7 +215,7 @@ export function teacherTools(hud: TeacherHudView): { id: string; label: string; 
 }
 
 export function teacherHint(hud: TeacherHudView): string {
-  if (hud.stunned) return '抓错人，愣住了…';
+  if (hud.stunned) return '动弹不得…';
   if (hud.blind) return '被闪光弹晃了眼！';
   if (hud.escorting) return '押到发光的位置';
   if (hud.canArrest) return '按 E 抓人';

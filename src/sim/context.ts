@@ -2,9 +2,9 @@ import { idleCommand, type Command } from '../core/command.ts';
 import type { Vec3 } from '../core/vec.ts';
 import type { GameMap } from './map/classroom.ts';
 import type { Rules } from './rules.ts';
-import type { GameState, ItemId, Outcome, Student, StudentStatus, TaskId } from './state.ts';
+import type { GameState, Outcome, Student, StudentStatus, TaskId, ThrownItem } from './state.ts';
 
-export type SoundTag = TaskId | 'escape' | 'plane' | 'cough';
+export type SoundTag = TaskId | 'escape' | 'plane' | 'cough' | 'door' | 'yelp';
 
 export type SimEvent =
   | { type: 'sound'; tag: SoundTag; pos: Vec3; loudness: number; radius: number }
@@ -18,8 +18,10 @@ export type SimEvent =
   | { type: 'detained'; student: string }
   | { type: 'escaped'; student: string }
   | { type: 'rescued'; student: string }
-  | { type: 'itemThrown'; student: string; item: ItemId; pos: Vec3 }
+  | { type: 'itemThrown'; student: string; item: ThrownItem; pos: Vec3 }
   | { type: 'smoked'; pos: Vec3 }
+  | { type: 'sprayed'; student: string; pos: Vec3 }
+  | { type: 'darted'; pos: Vec3 }
   | { type: 'flashed'; pos: Vec3 }
   | { type: 'expelled'; student: string }
   | { type: 'writingStopped' }

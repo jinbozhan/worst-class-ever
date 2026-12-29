@@ -26,6 +26,11 @@ const SOUNDS: Partial<Record<CueKind, Tone[]>> = {
     { filter: 1800, sec: 0.06, gain: 0.35 },
     { filter: 1400, sec: 0.06, gain: 0.3, delay: 0.12 },
   ],
+  note: [{ filter: 4200, sec: 0.1, gain: 0.3 }],
+  door: [{ filter: 420, sec: 0.35, gain: 0.45 }],
+  yelp: [{ freq: 620, to: 980, sec: 0.25, gain: 0.45 }],
+  sprayed: [{ filter: 5200, sec: 0.5, gain: 0.4 }],
+  darted: [{ freq: 500, to: 90, sec: 0.6, gain: 0.4 }],
   cough: [
     { filter: 600, sec: 0.12, gain: 0.9 },
     { filter: 500, sec: 0.16, gain: 0.9, delay: 0.2 },

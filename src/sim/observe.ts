@@ -5,6 +5,7 @@ import type { GameMap } from './map/classroom.ts';
 import { poseOf } from './pose.ts';
 import type { Rules } from './rules.ts';
 import type { GameState, Student } from './state.ts';
+import { canPassNote, isTaskLeft } from './systems/interaction.ts';
 import { createSight, suspicionRate } from './systems/perception.ts';
 
 /** 老师能感知到的一切。events 为上一步的事件，从中取出听得到的声音。 */
@@ -75,6 +76,11 @@ export function observeAsPrankster(
         playerControlled: s.id === state.controlled,
       })),
     planes: state.items.plane,
+    canPassNote: canPassNote(state, rules, self),
+    errands: [
+      ...(isTaskLeft(state, rules, 'lunch') ? [map.spots.lunch] : []),
+      ...(isTaskLeft(state, rules, 'chalkSwap') ? [map.spots.chalkBox] : []),
+    ],
     teacher: { pos: t.pos, yaw: t.yaw, motion: t.motion },
     exposed: suspicionRate(guilty, self.pos, t.pos, rules, createSight(state, map, rules)) > 0,
   };

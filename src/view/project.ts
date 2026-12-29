@@ -1,7 +1,7 @@
 import type { Pose, TeacherMotion } from '../core/observation.ts';
 import { distance2d, type Vec3 } from '../core/vec.ts';
 import type { SimEvent } from '../sim/context.ts';
-import type { GameMap } from '../sim/map/classroom.ts';
+import type { GameMap, Spot } from '../sim/map/classroom.ts';
 import { eyeHeight, poseOf } from '../sim/pose.ts';
 import type { Rules, Side } from '../sim/rules.ts';
 import {
@@ -11,15 +11,19 @@ import {
   type Outcome,
   type Projectile,
   type Student,
+  type TaskId,
+  type ThrownItem,
 } from '../sim/state.ts';
 import {
+  canPassNote,
   isMusicPlaying,
+  isTaskLeft,
   resolveInteraction,
   type Interaction,
 } from '../sim/systems/interaction.ts';
 import { nearestFreeSeat } from '../sim/systems/posture.ts';
 
-export type { GameMap, Interaction, ItemId, Outcome, Side };
+export type { GameMap, Interaction, ItemId, Outcome, Side, TaskId, ThrownItem };
 
 /** WorldView.self.id 为此值时，玩家扮演老师 */
 export const TEACHER = TEACHER_ID;
@@ -29,8 +33,10 @@ export interface FigureView {
   pos: Vec3;
   yaw: number;
   pose: Pose;
+  /** 对玩家隐身 */
+  hidden: boolean;
   /** 手里拿的东西，近看能分辨 */
-  prop: 'cup' | 'snack' | 'phone' | null;
+  prop: 'cup' | 'snack' | 'phone' | 'note' | null;
   /** 头顶标记：学生方看到队友，老师方看到抓过的人 */
   marked: boolean;
 }
@@ -43,6 +49,10 @@ export interface WorldView {
   smokes: { pos: Vec3; radius: number }[];
   self: { id: string; pos: Vec3; yaw: number; eyeHeight: number };
   music: boolean;
+  /** 与 map.doors 一一对应 */
+  doorsOpen: boolean[];
+  /** 还在原处的物品 */
+  spots: Record<Spot, boolean>;
   /** 声源雷达标出的位置，仅老师方有 */
   pings: Vec3[];
   /** 押送目的地，仅老师方有 */
@@ -85,6 +95,12 @@ export interface StudentHudView {
   caught: number;
   maxCaught: number;
   music: boolean;
+  /** 隐身剩余秒数 */
+  hiddenSec: number;
+  canPassNote: boolean;
+  /** 纸条进度 0–1 */
+  noteProgress: number;
+  notesLeft: number;
   items: Record<ItemId, number>;
   squad: { id: string; body: Pose['body']; suspicion: number; controlled: boolean }[];
 }
@@ -96,12 +112,15 @@ export interface ResultView {
   targetScore: number;
   snacks: number;
   phones: number;
+  /** 传纸条、换粉笔、偷午饭的总次数 */
+  specials: number;
   caught: number;
   escapes: number;
 }
 
 export type CueKind =
-  Exclude<SimEvent['type'], 'sound' | 'writingStopped'> | 'snack' | 'phone' | 'plane' | 'cough';
+  | Exclude<SimEvent['type'], 'sound' | 'writingStopped'>
+  | Exclude<Extract<SimEvent, { type: 'sound' }>['tag'], 'escape'>;
 
 /** 需要让玩家听到或看到的瞬间。mine 表示发生在自己身上。 */
 export interface Cue {
@@ -117,11 +136,13 @@ export function projectWorld(state: GameState, map: GameMap, rules: Rules): Worl
   const asTeacher = state.controlled === TEACHER_ID;
   return {
     teacher: { pos: { ...t.pos }, yaw: t.yaw, motion: t.motion, stunned: t.stunSec > 0 },
+    // 隐身的人谁也看不见，队友除外
     students: state.students.map((s) => ({
       id: s.id,
       pos: { ...s.pos },
       yaw: s.yaw,
       pose: poseOf(s),
+      hidden: s.hiddenSec > 0 && asTeacher,
       prop: propOf(s),
       marked: asTeacher ? s.caught > 0 : s.role === 'prankster',
     })),
@@ -131,6 +152,12 @@ export function projectWorld(state: GameState, map: GameMap, rules: Rules): Worl
       ? { id: TEACHER_ID, pos: { ...t.pos }, yaw: t.yaw, eyeHeight: rules.heights.teacherEye }
       : studentEye(getStudent(state, state.controlled), rules),
     music: isMusicPlaying(state, rules),
+    doorsOpen: state.doors.map((d) => d.open),
+    spots: {
+      lunch: isTaskLeft(state, rules, 'lunch'),
+      chalkBox: true,
+      pliers: isTaskLeft(state, rules, 'pliers'),
+    },
     pings: asTeacher ? state.pings.map((p) => ({ ...p.pos })) : [],
     escortTo: asTeacher ? escortZone(state, map) : null,
   };
@@ -141,8 +168,17 @@ function studentEye(s: Student, rules: Rules): WorldView['self'] {
   return { id: s.id, pos: { ...s.pos }, yaw: s.yaw, eyeHeight: height };
 }
 
+const TASK_PROP: Record<TaskId, FigureView['prop']> = {
+  snack: 'snack',
+  lunch: 'snack',
+  phone: 'phone',
+  note: 'note',
+  chalkSwap: null,
+  pliers: null,
+};
+
 function propOf(s: Student): FigureView['prop'] {
-  if (s.task.active) return s.task.id;
+  if (s.task.active) return TASK_PROP[s.task.id];
   return s.fidget.id === 'drink' ? 'cup' : null;
 }
 
@@ -162,12 +198,16 @@ export function projectHud(state: GameState, map: GameMap, rules: Rules): HudVie
     targetScore: rules.match.targetScore,
     suspicion: self.suspicion / rules.suspicion.max,
     body: poseOf(self).body,
-    interaction: resolveInteraction(state, rules, self),
+    interaction: resolveInteraction(state, map, rules, self),
     canSit: self.status.kind === 'free' && nearestFreeSeat({ state, map, rules }, self) !== null,
     detentionLeft: self.status.kind === 'detained' ? self.status.left : null,
     caught: self.caught,
     maxCaught: rules.detention.maxCaught,
     music: isMusicPlaying(state, rules),
+    hiddenSec: self.hiddenSec,
+    canPassNote: canPassNote(state, rules, self),
+    noteProgress: self.task.id === 'note' ? self.task.sec / rules.tasks.note.sec : 0,
+    notesLeft: (rules.taskLimit.note ?? 0) - state.tasksDone.note,
     items: { ...state.items },
     squad: state.students
       .filter((s) => s.role === 'prankster')
@@ -218,6 +258,7 @@ export function projectResult(state: GameState, rules: Rules): ResultView | null
     targetScore: rules.match.targetScore,
     snacks: state.tasksDone.snack,
     phones: state.tasksDone.phone,
+    specials: state.tasksDone.note + state.tasksDone.chalkSwap + state.tasksDone.lunch,
     caught: state.students.reduce((n, s) => n + s.caught, 0),
     escapes: state.escapes,
   };

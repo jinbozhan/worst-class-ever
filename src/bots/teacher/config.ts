@@ -24,5 +24,7 @@ export interface TeacherConfig {
   sprintSpeed: number;
   eyeHeight: number;
   boardSpot: { x: number; z: number };
+  officeProb: number;
+  officeRoute: readonly { x: number; z: number }[];
   patrolRoute: readonly { x: number; z: number }[];
 }

@@ -54,6 +54,9 @@ export interface PranksterObservation {
   };
   mates: { id: string; pos: Vec3; body: Pose['body']; playerControlled: boolean }[];
   planes: number;
+  canPassNote: boolean;
+  /** 还没做的跑腿任务所在位置 */
+  errands: { x: number; z: number }[];
   teacher: { pos: Vec3; yaw: number; motion: TeacherMotion };
   /** 此刻作案会不会被老师看见 */
   exposed: boolean;

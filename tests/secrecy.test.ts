@@ -55,3 +55,22 @@ it('学生方能看到队友标记，看不到雷达结果', () => {
   expect(world.students.filter((s) => s.marked)).toHaveLength(4);
   expect(world.pings).toEqual([]);
 });
+
+it('午饭被吃、钳子被拿走后，画面里的物品随之消失', () => {
+  const { state, map, rules } = new Match({ seed: 3, difficulty: 'homeroom' });
+  expect(projectWorld(state, map, rules).spots).toMatchObject({ lunch: true, pliers: true });
+  state.tasksDone.lunch = 1;
+  state.tasksDone.pliers = 1;
+  expect(projectWorld(state, map, rules).spots).toMatchObject({ lunch: false, pliers: false });
+});
+
+it('隐身的学生不出现在老师的画面里，队友仍看得见', () => {
+  for (const side of ['teacher', 'prankster'] as const) {
+    const { state, map, rules } = new Match({ seed: 3, difficulty: 'homeroom', side });
+    const s = state.students.find((o) => o.id === 's16');
+    if (!s) throw new Error('No student');
+    s.hiddenSec = 3;
+    const view = projectWorld(state, map, rules).students.find((o) => o.id === 's16');
+    expect(view?.hidden).toBe(side === 'teacher');
+  }
+});
