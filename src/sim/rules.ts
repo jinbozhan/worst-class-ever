@@ -4,7 +4,7 @@ export type Difficulty = 'intern' | 'homeroom' | 'dean';
 export const STEP_SEC = 1 / 60;
 
 const BASE = {
-  match: { durationSec: 240, targetScore: 2600 },
+  match: { durationSec: 240, targetScore: 9800 },
   bodies: {
     stand: { radius: 0.28, height: 1.6 },
     crawl: { radius: 0.18, height: 0.5 },
@@ -53,6 +53,26 @@ const BASE = {
     escapePenalty: 80,
     escapeSound: { loudness: 70, radius: 6 },
     arriveRange: 0.6,
+    /** 有自由队友时，记笔记装反省可放慢倒计时 */
+    repentRate: 0.8,
+    rescueHoldSec: 1,
+    rescueRange: 1.3,
+    /** 剩余的人（至少 2 名）全在罚站，持续这么久则老师获胜 */
+    allCaughtSec: 3,
+  },
+  music: { lastSec: 80, playerMult: 1.5 },
+  items: {
+    gravity: 9.8,
+    stock: { plane: 3, smoke: 2, flash: 1 },
+    speed: { plane: 11, smoke: 10, flash: 12 },
+    planeSound: { loudness: 75, radius: 7 },
+    smoke: { radius: 2.2, sec: 6 },
+    flash: { radius: 6, blindSec: 3 },
+  },
+  /** 普通同学的无辜动作。喝水须短到单次不会引发追捕 */
+  fidget: {
+    everySec: [15, 35] as readonly [number, number],
+    sec: { drink: 1, raiseHand: 3, bend: 2, whisper: 2 },
   },
   suspicion: {
     max: 100,

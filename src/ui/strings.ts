@@ -1,4 +1,4 @@
-import type { Cue, HudView, Interaction, Outcome } from '../view/project.ts';
+import type { Cue, HudView, Interaction, ItemId, Outcome } from '../view/project.ts';
 
 /** 全部用户可见文字。名称集中在 brand，公开发布前可一处替换。 */
 export const strings = {
@@ -16,11 +16,15 @@ export const strings = {
   help: [
     '老师背对你时，按住 E 或左键作案；被看见会涨怀疑',
     '听声音：写字声停了，就是老师要回头了',
-    '被抓后，趁老师写字按住 E 开溜',
+    '被抓后，趁老师写字按住 E 开溜；队友也能过来救',
+    'Q 切换队友，1 纸飞机引开老师，2 烟雾弹挡视线，3 闪光弹致盲',
+    '最后 80 秒响起音乐，亲手得手 ×1.5 分',
   ],
   suspicion: '怀疑',
+  music: '♪ 亲手得手 ×1.5',
+  you: '你',
   detention: '罚站中，还剩',
-  seconds: '秒，到时间就会被请出教室',
+  seconds: '秒，到时间就会被请出教室（右键装反省可拖延）',
   paused: '暂停',
   resume: '继续',
   quit: '回到首页',
@@ -53,13 +57,15 @@ export type DifficultyId = (typeof DIFFICULTIES)[number]['id'];
 export const OUTCOMES: Record<Outcome['reason'], string> = {
   targetReached: '目标分达成，这节课没白上',
   timeUp: '下课了，分数还差一点',
-  allExpelled: '你被请出了教室',
+  allExpelled: '全队都被请出了教室',
+  allDetained: '全队一起罚站，没人能救了',
 };
 
 export function promptFor(interaction: Interaction): string {
   if (interaction.kind === 'escape') {
     return interaction.ready ? '按住 E 开溜' : '等老师写字时再溜';
   }
+  if (interaction.kind === 'rescue') return '按住 E 救队友';
   return interaction.task === 'snack' ? '按住 E 偷吃' : '按住 E 玩手机';
 }
 
@@ -81,6 +87,7 @@ export function controlsFor(hud: HudView): string {
 }
 
 export function noticeFor(cue: Cue): string | null {
+  if (cue.kind === 'arrested' && !cue.mine) return '有队友被抓了！';
   if (!cue.mine) return null;
   switch (cue.kind) {
     case 'taskDone':
@@ -89,9 +96,31 @@ export function noticeFor(cue: Cue): string | null {
       return '头顶有桌子，站不起来';
     case 'arrested':
       return '被抓住了！';
+    case 'rescued':
+      return '队友救了你，快回座位';
     case 'escaped':
       return '溜了！扣一点分，快回座位';
     default:
       return null;
   }
+}
+
+export const ITEMS: readonly { id: ItemId; key: string; name: string }[] = [
+  { id: 'plane', key: '1', name: '纸飞机' },
+  { id: 'smoke', key: '2', name: '烟雾弹' },
+  { id: 'flash', key: '3', name: '闪光弹' },
+];
+
+const BODY_NAMES: Record<HudView['body'], string> = {
+  seated: '坐着',
+  standing: '站着',
+  crawling: '趴着',
+  stunned: '被打晕',
+  escorted: '被押走',
+  detained: '罚站',
+  expelled: '已出局',
+};
+
+export function mateLabel(index: number, body: HudView['body']): string {
+  return `${index + 1} 号 ${BODY_NAMES[body]}`;
 }

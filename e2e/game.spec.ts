@@ -36,10 +36,16 @@ test('从开局作案到结算，并能重玩同一种子', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
-test('暂停时时间停止，继续后恢复', async ({ page }) => {
+test('切换队友、扔烟雾弹；暂停时时间停止，继续后恢复', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?seed=5&duration=60');
   await page.getByRole('button', { name: '开始上课' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: '你' })).toContainText('1 号');
+  await page.keyboard.press('KeyQ');
+  await expect(page.getByRole('listitem').filter({ hasText: '你' })).toContainText('2 号');
+  await page.keyboard.press('Digit2');
+  await expect(page.getByTestId('smoke')).toHaveText('1');
+  await page.screenshot({ path: 'test-results/squad.png' });
   await expect(page.getByTestId('time')).not.toHaveText('1:00');
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });

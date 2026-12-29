@@ -6,7 +6,7 @@ import type { Vec3 } from './vec.ts';
  */
 export interface Pose {
   body: 'seated' | 'standing' | 'crawling' | 'stunned' | 'escorted' | 'detained' | 'expelled';
-  action: 'none' | 'handToMouth' | 'lookDown' | 'write' | 'peek';
+  action: 'none' | 'handToMouth' | 'lookDown' | 'write' | 'peek' | 'raiseHand' | 'whisper' | 'bend';
 }
 
 export type TeacherMotion = 'idle' | 'walk' | 'run' | 'write';
@@ -19,6 +19,7 @@ export interface TeacherObservation {
     chalkReady: boolean;
     writing: boolean;
     stunned: boolean;
+    blind: boolean;
     /** 正在押送时的目的地 */
     escortTo: { x: number; z: number } | null;
   };
@@ -34,7 +35,17 @@ export interface TeacherObservation {
 }
 
 export interface PranksterObservation {
-  self: { pos: Vec3; pose: Pose; suspicion: number; seat: { x: number; z: number } };
+  self: {
+    id: string;
+    pos: Vec3;
+    pose: Pose;
+    suspicion: number;
+    seat: { x: number; z: number };
+    /** 当前作案进度 0–1，做完归零 */
+    progress: number;
+  };
+  mates: { id: string; pos: Vec3; body: Pose['body']; playerControlled: boolean }[];
+  planes: number;
   teacher: { pos: Vec3; yaw: number; motion: TeacherMotion };
   /** 此刻作案会不会被老师看见 */
   exposed: boolean;

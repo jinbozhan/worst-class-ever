@@ -3,6 +3,12 @@ import type { Vec3 } from '../core/vec.ts';
 import type { Rules } from './rules.ts';
 import type { Student } from './state.ts';
 
+const FIDGET_ACTION = {
+  drink: 'handToMouth',
+  raiseHand: 'raiseHand',
+  bend: 'bend',
+  whisper: 'whisper',
+} as const;
 const FREE_BODY = { stand: 'standing', crawl: 'crawling' } as const;
 
 export function poseOf(s: Student): Pose {
@@ -11,7 +17,7 @@ export function poseOf(s: Student): Pose {
   if (s.task.active) return { body, action: s.task.id === 'snack' ? 'handToMouth' : 'lookDown' };
   if (s.noting) return { body, action: 'write' };
   if (s.peeking) return { body, action: 'peek' };
-  return { body, action: 'none' };
+  return { body, action: s.fidget.id ? FIDGET_ACTION[s.fidget.id] : 'none' };
 }
 
 /** 判断是否被看见时要检查的身体部位。端坐时只有抬到嘴边的手可疑。 */

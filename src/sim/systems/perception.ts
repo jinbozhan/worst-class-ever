@@ -1,17 +1,17 @@
-import { canSee } from '../../core/geometry.ts';
+import { canSee, crossesSphere } from '../../core/geometry.ts';
 import type { Pose } from '../../core/observation.ts';
 import { angleDelta, distance2d, yawTo, type Vec3 } from '../../core/vec.ts';
 import type { StepContext } from '../context.ts';
 import type { GameMap } from '../map/classroom.ts';
 import { bodyPoints, poseOf, suspiciousPoints } from '../pose.ts';
 import type { Rules } from '../rules.ts';
-import type { Teacher } from '../state.ts';
+import type { GameState } from '../state.ts';
 
 export function perceptionSystem({ state, map, rules, dt }: StepContext): void {
   const { everySteps, decayPerSec, noteDecayMult, max } = rules.suspicion;
   if (state.step % everySteps !== 0) return;
   const sec = dt * everySteps;
-  const see = createSight(state.teacher, map, rules);
+  const see = createSight(state, map, rules);
   for (const s of state.students) {
     const pose = poseOf(s);
     s.seen = bodyPoints(pose, s.pos, rules.heights).some(see);
@@ -24,13 +24,16 @@ export function perceptionSystem({ state, map, rules, dt }: StepContext): void {
 
 type Sight = (point: Vec3) => boolean;
 
-export function createSight(t: Teacher, map: GameMap, rules: Rules): Sight {
+export function createSight({ teacher: t, smokes }: GameState, map: GameMap, rules: Rules): Sight {
   const eye = { x: t.pos.x, y: t.pos.y + rules.heights.teacherEye, z: t.pos.z };
   const halfFov = (rules.difficulty.fovDeg * Math.PI) / 360;
   const range = rules.suspicion.falloff.at(-1)?.within ?? 0;
+  const clouds = smokes.map((s) => ({ center: s.pos, radius: rules.items.smoke.radius }));
+  if (t.blindSec > 0) return () => false;
   return (point) =>
     Math.abs(angleDelta(t.yaw, yawTo(eye, point))) <= halfFov &&
-    canSee(eye, point, range, map.sightBlockers);
+    canSee(eye, point, range, map.sightBlockers) &&
+    !clouds.some((c) => crossesSphere(eye, point, c));
 }
 
 /** 每秒怀疑增速。只接收姿态与位置，从类型上就读不到身份。 */

@@ -3,7 +3,6 @@ import { StudentInput } from '../input/StudentInput.ts';
 import { Match, type MatchConfig } from '../match/match.ts';
 import { SceneRenderer } from '../render/SceneRenderer.ts';
 import { STEP_SEC } from '../sim/rules.ts';
-import { PLAYER_ID } from '../sim/state.ts';
 import {
   projectCues,
   projectHud,
@@ -116,15 +115,18 @@ export class GameSession {
   }
 
   private step(): void {
+    const { state } = this.match;
+    const self = state.controlled;
     const events = this.match.step(this.input.take());
     this.prev = this.next;
     this.next = this.snapshot();
+    if (state.controlled !== self) this.input.lookAlong(this.next.self.yaw);
     this.audio.update(this.prev, this.next, this.input.yaw, STEP_SEC);
-    for (const cue of projectCues(events, PLAYER_ID)) {
+    for (const cue of projectCues(events, self)) {
       this.audio.cue(cue);
       this.events.onCue(cue);
     }
-    const result = projectResult(this.match.state, this.match.rules, PLAYER_ID);
+    const result = projectResult(state, this.match.rules);
     if (!result) return;
     this.publishHud();
     this.events.onEnd(result);
@@ -132,12 +134,12 @@ export class GameSession {
   }
 
   private snapshot(): WorldView {
-    return projectWorld(this.match.state, this.match.rules, PLAYER_ID);
+    return projectWorld(this.match.state, this.match.rules);
   }
 
   private publishHud(): void {
     this.sinceHud = 0;
     const { state, map, rules } = this.match;
-    this.events.onHud(projectHud(state, map, rules, PLAYER_ID));
+    this.events.onHud(projectHud(state, map, rules));
   }
 }

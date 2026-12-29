@@ -26,6 +26,7 @@ export function observeAsTeacher(
       chalkReady: t.chalkCooldown <= 0 && t.stamina >= rules.teacher.chalk.cost,
       writing: t.motion === 'write',
       stunned: t.stunSec > 0,
+      blind: t.blindSec > 0,
       escortTo: zone ?? null,
     },
     students: state.students.map((s) => ({
@@ -57,8 +58,24 @@ export function observeAsPrankster(
   const seat = map.seats[self.seat];
   if (!seat) throw new Error(`Unknown seat ${self.seat}`);
   return {
-    self: { pos: self.pos, pose, suspicion: self.suspicion, seat: seat.exit },
+    self: {
+      id: self.id,
+      pos: self.pos,
+      pose,
+      suspicion: self.suspicion,
+      seat: seat.exit,
+      progress: self.task.sec / rules.tasks[self.task.id].sec,
+    },
+    mates: state.students
+      .filter((s) => s.role === 'prankster' && s !== self)
+      .map((s) => ({
+        id: s.id,
+        pos: s.pos,
+        body: poseOf(s).body,
+        playerControlled: s.id === state.controlled,
+      })),
+    planes: state.items.plane,
     teacher: { pos: t.pos, yaw: t.yaw, motion: t.motion },
-    exposed: suspicionRate(guilty, self.pos, t.pos, rules, createSight(t, map, rules)) > 0,
+    exposed: suspicionRate(guilty, self.pos, t.pos, rules, createSight(state, map, rules)) > 0,
   };
 }

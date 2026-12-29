@@ -1,5 +1,5 @@
 import type { HudView } from '../view/project.ts';
-import { controlsFor, promptFor, strings } from './strings.ts';
+import { controlsFor, ITEMS, mateLabel, promptFor, strings } from './strings.ts';
 
 export function Hud({ hud, notice }: { hud: HudView; notice: string | null }) {
   const { interaction } = hud;
@@ -14,8 +14,24 @@ export function Hud({ hud, notice }: { hud: HudView; notice: string | null }) {
         <span>
           {strings.caught} {hud.caught} / {hud.maxCaught}
         </span>
+        {hud.music && <span>{strings.music}</span>}
       </div>
       <Bar label={strings.suspicion} value={hud.suspicion} tone="alert" />
+      <ul className="squad">
+        {hud.squad.map((m, i) => (
+          <li key={m.id} className={m.controlled ? 'me' : ''}>
+            {mateLabel(i, m.body)} {m.controlled && `（${strings.you}）`}
+            <i style={{ width: `${m.suspicion * 100}%` }} />
+          </li>
+        ))}
+      </ul>
+      <ul className="items">
+        {ITEMS.map(({ id, key, name }) => (
+          <li key={id} className={hud.items[id] === 0 ? 'empty' : ''}>
+            {key} {name} × <span data-testid={id}>{hud.items[id]}</span>
+          </li>
+        ))}
+      </ul>
       <div className="dot" />
       <div className="bottom">
         {notice && <p className="notice">{notice}</p>}

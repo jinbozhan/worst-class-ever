@@ -1,5 +1,5 @@
 import { has, Held, Pressed, type Command } from '../../core/command.ts';
-import { distance2d, forward } from '../../core/vec.ts';
+import { aimVelocity, angleDelta, distance2d, yawTo } from '../../core/vec.ts';
 import { commandFor, expel, interrupt, type StepContext } from '../context.ts';
 import { floorHeight } from '../map/classroom.ts';
 import { TEACHER_ID, type Student } from '../state.ts';
@@ -39,29 +39,27 @@ function throwChalk(ctx: StepContext, cmd: Command): void {
   if (t.chalkCooldown > 0 || t.stamina < chalk.cost || t.escorting) return;
   t.chalkCooldown = chalk.cooldownSec;
   t.stamina -= chalk.cost;
-  const f = forward(cmd.yaw);
-  const flat = Math.cos(cmd.pitch);
   const pos = { x: t.pos.x, y: t.pos.y + ctx.rules.heights.teacherEye, z: t.pos.z };
-  ctx.state.chalks.push({
+  ctx.state.projectiles.push({
+    kind: 'chalk',
     pos,
-    dir: { x: f.x * flat, y: Math.sin(cmd.pitch), z: f.z * flat },
-    left: chalk.range,
+    vel: aimVelocity(cmd, chalk.speed),
+    left: chalk.range / chalk.speed,
   });
   ctx.events.push({ type: 'chalkThrown', pos: { ...pos } });
 }
 
-/** 优先逮捕被击晕的人；对普通同学或没被击晕的人动手都算误抓。 */
+/** 优先逮捕被击晕的人，其次是最正对着的人；对普通同学或没被击晕的人动手都算误抓。 */
 function arrest(ctx: StepContext): void {
   const { teacher: t, students } = ctx.state;
   const r = ctx.rules.teacher;
   if (t.escorting) return;
   const isStunned = (s: Student) => Number(s.status.kind === 'stunned');
+  const offAxis = (s: Student) => Math.abs(angleDelta(t.yaw, yawTo(t.pos, s.pos)));
   const [target] = students
     .filter((s) => ['seated', 'free', 'stunned'].includes(s.status.kind))
     .filter((s) => distance2d(s.pos, t.pos) <= r.arrestRange)
-    .sort(
-      (a, b) => isStunned(b) - isStunned(a) || distance2d(a.pos, t.pos) - distance2d(b.pos, t.pos),
-    );
+    .sort((a, b) => isStunned(b) - isStunned(a) || offAxis(a) - offAxis(b));
   if (!target) return;
   if (target.role !== 'prankster' || target.status.kind !== 'stunned') {
     t.stamina = Math.max(0, t.stamina - r.misjudgeCost);
@@ -102,7 +100,13 @@ function finishEscort(ctx: StepContext): void {
   const zone = ctx.map.detentionZones[s.status.zone];
   if (!zone || distance2d(zone, t.pos) > ctx.rules.detention.arriveRange) return;
   s.pos = { x: zone.x, y: floorHeight(ctx.map, zone.x, zone.z), z: zone.z };
-  s.status = { kind: 'detained', zone: s.status.zone, left: ctx.rules.detention.sec, escape: 0 };
+  s.status = {
+    kind: 'detained',
+    zone: s.status.zone,
+    left: ctx.rules.detention.sec,
+    escape: 0,
+    rescue: 0,
+  };
   t.escorting = null;
   ctx.events.push({ type: 'detained', student: s.id });
 }

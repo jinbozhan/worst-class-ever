@@ -19,6 +19,7 @@ export class Navigator {
   stuckCount = 0;
   private path: Vec3[] = [];
   private goal: Vec3 | null = null;
+  private layer: NavLayer = 'stand';
   private anchor: Vec3 | null = null;
   private anchorSec = 0;
   private readonly nav: NavGrid;
@@ -40,7 +41,10 @@ export class Navigator {
     dt: number,
     layer: NavLayer = 'stand',
   ): Steering {
-    if (!this.goal || distance2d(this.goal, goal) > REPATH_DISTANCE || this.isStuck(from.pos, dt)) {
+    const changed =
+      layer !== this.layer || (this.goal !== null && distance2d(this.goal, goal) > REPATH_DISTANCE);
+    if (!this.goal || changed || this.isStuck(from.pos, dt)) {
+      this.layer = layer;
       this.goal = { x: goal.x, y: 0, z: goal.z };
       this.path = this.nav.findPath(from.pos, this.goal, layer)?.slice(1) ?? [];
       // 网格终点只是最近的格心，能直接站上去的目标要走到精确位置

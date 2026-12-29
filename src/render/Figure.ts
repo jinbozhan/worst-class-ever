@@ -11,6 +11,8 @@ export interface FigureLook {
   /** 胸前的亮色，用来一眼分清正面和背面 */
   front: number;
   hair: number;
+  /** 头顶的队友标记 */
+  marker?: boolean;
 }
 
 type FigureAction = Pose['action'] | 'board';
@@ -50,6 +52,7 @@ export class Figure {
       this.head,
     );
     this.root.add(this.tilt);
+    if (look.marker) this.head.add(this.box([0.12, 0.12, 0.12], 0x39d98a, [0, 0.36, 0]));
   }
 
   setPose(body: Pose['body'], action: FigureAction, timeSec: number): void {
@@ -79,6 +82,9 @@ export class Figure {
       head.rotation.x = -0.45;
     }
     if (action === 'lookDown') head.rotation.x -= 0.4;
+    if (action === 'raiseHand') arm.rotation.x = Math.PI;
+    if (action === 'whisper') tilt.rotation.z = 0.22;
+    if (action === 'bend') tilt.rotation.set(-0.5, 0, -0.3);
   }
 
   dispose(): void {

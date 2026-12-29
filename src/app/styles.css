@@ -160,3 +160,41 @@ button {
   display: flex;
   justify-content: space-between;
 }
+
+.squad,
+.items {
+  position: absolute;
+  bottom: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: 1.7;
+}
+
+.squad {
+  left: 1rem;
+}
+
+.squad li {
+  position: relative;
+}
+
+.squad i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: #c8402f;
+}
+
+.squad .me {
+  color: #f2cc8f;
+}
+
+.items {
+  right: 1rem;
+}
+
+.empty {
+  opacity: 0.4;
+}

@@ -7,6 +7,9 @@ export function clockSystem({ state, dt }: StepContext): void {
   t.chalkCooldown = Math.max(0, t.chalkCooldown - dt);
   t.boostSec = Math.max(0, t.boostSec - dt);
   t.stunSec = Math.max(0, t.stunSec - dt);
+  t.blindSec = Math.max(0, t.blindSec - dt);
+  for (const smoke of state.smokes) smoke.left -= dt;
+  state.smokes = state.smokes.filter((s) => s.left > 0);
   for (const s of state.students) {
     if (s.status.kind !== 'stunned') continue;
     s.status.left -= dt;

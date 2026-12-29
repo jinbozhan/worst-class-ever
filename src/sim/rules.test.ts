@@ -57,7 +57,7 @@ describe('作案', () => {
 describe('怀疑度', () => {
   it('同样的姿态和位置，涨幅与身份无关', () => {
     const { state, map, rules, player } = createScene();
-    const see = createSight(state.teacher, map, rules);
+    const see = createSight(state, map, rules);
     const pose = { body: 'seated', action: 'handToMouth' } as const;
     const rate = suspicionRate(pose, player.pos, state.teacher.pos, rules, see);
     player.role = 'classmate';
@@ -174,7 +174,7 @@ describe('罚站', () => {
     const scene = createScene();
     const zone = scene.map.detentionZones[0];
     if (!zone) throw new Error('No zone');
-    scene.player.status = { kind: 'detained', zone: 0, left: 30, escape: 0 };
+    scene.player.status = { kind: 'detained', zone: 0, left: 30, escape: 0, rescue: 0 };
     scene.player.pos = { x: zone.x, y: 0, z: zone.z };
     scene.state.score = 500;
     return scene;
@@ -190,10 +190,10 @@ describe('罚站', () => {
     expect(scene.state.score).toBe(500 - scene.rules.detention.escapePenalty);
   });
 
-  it('罚站到时间就被请出教室，老师获胜', () => {
+  it('罚站到时间就被请出教室', () => {
     const scene = detain();
     scene.run(30.1);
-    expect(scene.state.outcome).toEqual({ winner: 'teacher', reason: 'allExpelled' });
+    expect(poseOf(scene.player).body).toBe('expelled');
   });
 
   it('前两次被抓押去罚站，第三次直接出局', () => {

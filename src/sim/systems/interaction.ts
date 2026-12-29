@@ -1,10 +1,12 @@
 import { has, Held } from '../../core/command.ts';
+import { distance2d } from '../../core/vec.ts';
 import { addScore, commandFor, type StepContext } from '../context.ts';
 import type { Rules } from '../rules.ts';
 import type { GameState, Student, TaskId } from '../state.ts';
 
 export type Interaction =
   | { kind: 'escape'; progress: number; ready: boolean }
+  | { kind: 'rescue'; mate: string; progress: number }
   | { kind: 'task'; task: TaskId; progress: number };
 
 /** 学生此刻按住 E 会做什么。规则与界面提示共用，保证两者一致。 */
@@ -14,6 +16,10 @@ export function resolveInteraction(state: GameState, rules: Rules, s: Student): 
     return { kind: 'escape', progress: status.escape, ready: isEscapeWindowOpen(state, rules) };
   }
   if (s.role !== 'prankster') return null;
+  const mate = status.kind === 'free' ? mateToRescue(state, rules, s) : undefined;
+  if (mate?.status.kind === 'detained') {
+    return { kind: 'rescue', mate: mate.id, progress: mate.status.rescue };
+  }
   const task = taskFor(s);
   if (!task) return null;
   const progress = s.task.id === task ? s.task.sec / rules.tasks[task].sec : 0;
@@ -47,9 +53,25 @@ function work(ctx: StepContext, s: Student, id: TaskId): void {
   }
   if (s.task.sec < rule.sec) return;
   s.task = { id, sec: 0, active: false };
-  addScore(ctx.state, rule.score);
+  const score = Math.round(rule.score * scoreMultiplier(ctx, s));
+  addScore(ctx.state, score);
   ctx.state.tasksDone[id] += 1;
-  ctx.events.push({ type: 'taskDone', student: s.id, task: id, score: rule.score });
+  ctx.events.push({ type: 'taskDone', student: s.id, task: id, score });
+}
+
+export function isMusicPlaying(state: GameState, rules: Rules): boolean {
+  return state.timeLeft <= rules.music.lastSec;
+}
+
+/** 音乐期间只奖励玩家亲手完成的任务，避免挂机靠队友得利。 */
+function scoreMultiplier({ state, rules }: StepContext, s: Student): number {
+  return isMusicPlaying(state, rules) && s.id === state.controlled ? rules.music.playerMult : 1;
+}
+
+function mateToRescue(state: GameState, rules: Rules, s: Student): Student | undefined {
+  return state.students.find(
+    (o) => o.status.kind === 'detained' && distance2d(o.pos, s.pos) <= rules.detention.rescueRange,
+  );
 }
 
 function taskFor(s: Student): TaskId | null {

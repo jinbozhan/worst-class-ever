@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { angleDelta, type Vec3 } from '../core/vec.ts';
-import type { GameMap, WorldView } from '../view/project.ts';
+import type { FigureView, GameMap, WorldView } from '../view/project.ts';
 import { Figure } from './Figure.ts';
 import { buildRoom } from './room.ts';
 
@@ -9,7 +9,9 @@ const HAIRS = [0x2a211c, 0x3d2b1f, 0x1c1c22];
 const TEACHER_LOOK = { shirt: 0x2f2f3a, front: 0xd23c3c, hair: 0x8d8d8d };
 const TEACHER_SCALE = 1.12;
 const EYE_SMOOTHING = 12;
-const MAX_CHALKS = 8;
+const MAX_PROJECTILES = 16;
+const MAX_SMOKES = 4;
+const PROJECTILE_COLORS = { chalk: 0xffffff, plane: 0xfff3b0, smoke: 0x6d7278, flash: 0x9fe8ff };
 
 export class SceneRenderer {
   private readonly renderer: THREE.WebGLRenderer;
@@ -17,8 +19,22 @@ export class SceneRenderer {
   private readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 40);
   private readonly room: ReturnType<typeof buildRoom>;
   private readonly teacher = new Figure(TEACHER_LOOK);
-  private readonly others = new Map<string, Figure>();
-  private readonly chalks: THREE.InstancedMesh;
+  private readonly students = new Map<string, Figure>();
+  private readonly projectiles = instances(
+    new THREE.SphereGeometry(0.05, 8, 6),
+    new THREE.MeshBasicMaterial(),
+    MAX_PROJECTILES,
+  );
+  private readonly smokes = instances(
+    new THREE.SphereGeometry(1, 20, 14),
+    new THREE.MeshLambertMaterial({
+      color: 0xd8d8d8,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+    }),
+    MAX_SMOKES,
+  );
   private eyeHeight: number | null = null;
 
   constructor(canvas: HTMLCanvasElement, map: GameMap) {
@@ -27,18 +43,13 @@ export class SceneRenderer {
     this.camera.rotation.order = 'YXZ';
     this.room = buildRoom(map);
     this.teacher.root.scale.setScalar(TEACHER_SCALE);
-    this.chalks = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.04, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      MAX_CHALKS,
-    );
-    this.chalks.frustumCulled = false;
     const sun = new THREE.DirectionalLight(0xfff3d6, 1.6);
     sun.position.set(8, 10, 4);
     this.scene.add(
       this.room.root,
       this.teacher.root,
-      this.chalks,
+      this.projectiles,
+      this.smokes,
       sun,
       new THREE.HemisphereLight(0xffffff, 0xb8a888, 1.9),
     );
@@ -66,17 +77,20 @@ export class SceneRenderer {
       t.motion === 'write' ? 'board' : 'none',
       timeSec,
     );
-    next.others.forEach((o, i) => {
-      const figure = this.figureFor(o.id);
-      place(figure.root, prev.others[i] ?? o, o, alpha);
-      figure.setPose(o.pose.body, o.pose.action, timeSec);
+    next.students.forEach((s, i) => {
+      const figure = this.figureFor(s);
+      place(figure.root, prev.students[i] ?? s, s, alpha);
+      figure.setPose(s.pose.body, s.pose.action, timeSec);
+      if (s.id === next.self.id) figure.root.visible = false;
     });
-    this.drawChalks(next.chalks);
+    this.drawEffects(next);
 
     // 坐、站、趴之间切换时视线平滑过渡
+    if (prev.self.id !== next.self.id) this.eyeHeight = null;
     this.eyeHeight ??= next.self.eyeHeight;
     this.eyeHeight += (next.self.eyeHeight - this.eyeHeight) * (1 - Math.exp(-EYE_SMOOTHING * dt));
-    this.camera.position.copy(mix(prev.self.pos, next.self.pos, alpha));
+    const from = prev.self.id === next.self.id ? prev.self : next.self;
+    this.camera.position.copy(mix(from.pos, next.self.pos, alpha));
     this.camera.position.y += this.eyeHeight;
     this.camera.rotation.set(look.pitch, look.yaw, 0);
     this.renderer.render(this.scene, this.camera);
@@ -85,35 +99,61 @@ export class SceneRenderer {
   dispose(): void {
     this.room.dispose();
     this.teacher.dispose();
-    for (const f of this.others.values()) f.dispose();
-    this.chalks.geometry.dispose();
-    (this.chalks.material as THREE.Material).dispose();
-    this.chalks.dispose();
+    for (const f of this.students.values()) f.dispose();
+    for (const mesh of [this.projectiles, this.smokes]) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    }
     this.renderer.dispose();
   }
 
-  private figureFor(id: string): Figure {
-    const existing = this.others.get(id);
+  private figureFor({ id, mate }: FigureView): Figure {
+    const existing = this.students.get(id);
     if (existing) return existing;
-    const n = this.others.size;
+    const n = this.students.size;
     const figure = new Figure({
       shirt: SHIRTS[n % SHIRTS.length] ?? 0xffffff,
       front: 0xf4f1e4,
       hair: HAIRS[n % HAIRS.length] ?? 0,
+      marker: mate,
     });
-    this.others.set(id, figure);
+    this.students.set(id, figure);
     this.scene.add(figure.root);
     return figure;
   }
 
-  private drawChalks(positions: readonly Vec3[]): void {
+  private drawEffects({ projectiles, smokes }: WorldView): void {
     const m = new THREE.Matrix4();
-    this.chalks.count = Math.min(MAX_CHALKS, positions.length);
-    positions.slice(0, MAX_CHALKS).forEach((p, i) => {
-      this.chalks.setMatrixAt(i, m.setPosition(p.x, p.y, p.z));
+    this.projectiles.count = Math.min(MAX_PROJECTILES, projectiles.length);
+    projectiles.slice(0, MAX_PROJECTILES).forEach(({ kind, pos }, i) => {
+      this.projectiles.setMatrixAt(i, m.makeTranslation(pos.x, pos.y, pos.z));
+      this.projectiles.setColorAt(i, new THREE.Color(PROJECTILE_COLORS[kind]));
     });
-    this.chalks.instanceMatrix.needsUpdate = true;
+    this.smokes.count = Math.min(MAX_SMOKES, smokes.length);
+    smokes.slice(0, MAX_SMOKES).forEach(({ pos, radius }, i) => {
+      this.smokes.setMatrixAt(
+        i,
+        m.makeScale(radius, radius, radius).setPosition(pos.x, pos.y, pos.z),
+      );
+    });
+    for (const mesh of [this.projectiles, this.smokes]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
   }
+}
+
+function instances<M extends THREE.Material>(
+  geometry: THREE.BufferGeometry,
+  material: M,
+  max: number,
+): THREE.InstancedMesh<THREE.BufferGeometry, M> {
+  const mesh = new THREE.InstancedMesh(geometry, material, max);
+  // 实例位置每帧变化，默认包围球不可靠
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  return mesh;
 }
 
 interface Placed {

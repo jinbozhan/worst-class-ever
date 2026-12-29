@@ -4,8 +4,11 @@ import type { GameMap } from './map/classroom.ts';
 import { STEP_SEC, type Rules } from './rules.ts';
 import type { GameState } from './state.ts';
 import { clockSystem } from './systems/clock.ts';
+import { controlSystem } from './systems/control.ts';
 import { detentionSystem } from './systems/detention.ts';
+import { fidgetSystem } from './systems/fidget.ts';
 import { interactionSystem } from './systems/interaction.ts';
+import { itemSystem } from './systems/items.ts';
 import { movementSystem } from './systems/movement.ts';
 import { outcomeSystem } from './systems/outcome.ts';
 import { perceptionSystem } from './systems/perception.ts';
@@ -20,9 +23,12 @@ const SYSTEMS: readonly ((ctx: StepContext) => void)[] = [
   movementSystem,
   interactionSystem,
   teacherActionsSystem,
+  itemSystem,
   projectileSystem,
+  fidgetSystem,
   detentionSystem,
   perceptionSystem,
+  controlSystem,
   outcomeSystem,
 ];
 

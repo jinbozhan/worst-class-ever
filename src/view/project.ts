@@ -4,25 +4,33 @@ import type { SimEvent } from '../sim/context.ts';
 import type { GameMap } from '../sim/map/classroom.ts';
 import { eyeHeight, poseOf } from '../sim/pose.ts';
 import type { Rules } from '../sim/rules.ts';
-import type { GameState, Outcome, Student } from '../sim/state.ts';
-import { resolveInteraction, type Interaction } from '../sim/systems/interaction.ts';
+import type { GameState, ItemId, Outcome, Projectile, Student } from '../sim/state.ts';
+import {
+  isMusicPlaying,
+  resolveInteraction,
+  type Interaction,
+} from '../sim/systems/interaction.ts';
 import { nearestFreeSeat } from '../sim/systems/posture.ts';
 
-export type { GameMap, Interaction, Outcome };
+export type { GameMap, Interaction, ItemId, Outcome };
 
 export interface FigureView {
   id: string;
   pos: Vec3;
   yaw: number;
   pose: Pose;
+  /** 捣蛋队友，头顶显示标记 */
+  mate: boolean;
 }
 
-/** 某一步的画面内容。不含身份，也不含别人的怀疑度。 */
+/** 捣蛋学生一方看到的画面。 */
 export interface WorldView {
   teacher: { pos: Vec3; yaw: number; motion: TeacherMotion; stunned: boolean };
-  others: FigureView[];
-  chalks: Vec3[];
-  self: { pos: Vec3; eyeHeight: number };
+  students: FigureView[];
+  projectiles: { kind: Projectile['kind']; pos: Vec3 }[];
+  smokes: { pos: Vec3; radius: number }[];
+  self: { id: string; pos: Vec3; yaw: number; eyeHeight: number };
+  music: boolean;
 }
 
 export interface HudView {
@@ -36,6 +44,9 @@ export interface HudView {
   detentionLeft: number | null;
   caught: number;
   maxCaught: number;
+  music: boolean;
+  items: Record<ItemId, number>;
+  squad: { id: string; body: Pose['body']; suspicion: number; controlled: boolean }[];
 }
 
 export interface ResultView {
@@ -48,7 +59,8 @@ export interface ResultView {
   escapes: number;
 }
 
-export type CueKind = Exclude<SimEvent['type'], 'sound' | 'writingStopped'> | 'snack' | 'phone';
+export type CueKind =
+  Exclude<SimEvent['type'], 'sound' | 'writingStopped'> | 'snack' | 'phone' | 'plane';
 
 /** 需要让玩家听到或看到的瞬间。mine 表示发生在自己身上。 */
 export interface Cue {
@@ -57,21 +69,32 @@ export interface Cue {
   mine: boolean;
 }
 
-export function projectWorld(state: GameState, rules: Rules, selfId: string): WorldView {
+export function projectWorld(state: GameState, rules: Rules): WorldView {
   const { teacher: t } = state;
-  const self = getStudent(state, selfId);
+  const self = getStudent(state, state.controlled);
   return {
     teacher: { pos: { ...t.pos }, yaw: t.yaw, motion: t.motion, stunned: t.stunSec > 0 },
-    others: state.students
-      .filter((s) => s !== self)
-      .map((s) => ({ id: s.id, pos: { ...s.pos }, yaw: s.yaw, pose: poseOf(s) })),
-    chalks: state.chalks.map((c) => ({ ...c.pos })),
-    self: { pos: { ...self.pos }, eyeHeight: eyeHeight(poseOf(self), rules.heights) },
+    students: state.students.map((s) => ({
+      id: s.id,
+      pos: { ...s.pos },
+      yaw: s.yaw,
+      pose: poseOf(s),
+      mate: s.role === 'prankster',
+    })),
+    projectiles: state.projectiles.map((p) => ({ kind: p.kind, pos: { ...p.pos } })),
+    smokes: state.smokes.map((s) => ({ pos: { ...s.pos }, radius: rules.items.smoke.radius })),
+    self: {
+      id: self.id,
+      pos: { ...self.pos },
+      yaw: self.yaw,
+      eyeHeight: eyeHeight(poseOf(self), rules.heights),
+    },
+    music: isMusicPlaying(state, rules),
   };
 }
 
-export function projectHud(state: GameState, map: GameMap, rules: Rules, selfId: string): HudView {
-  const self = getStudent(state, selfId);
+export function projectHud(state: GameState, map: GameMap, rules: Rules): HudView {
+  const self = getStudent(state, state.controlled);
   return {
     timeLeft: state.timeLeft,
     score: state.score,
@@ -83,10 +106,20 @@ export function projectHud(state: GameState, map: GameMap, rules: Rules, selfId:
     detentionLeft: self.status.kind === 'detained' ? self.status.left : null,
     caught: self.caught,
     maxCaught: rules.detention.maxCaught,
+    music: isMusicPlaying(state, rules),
+    items: { ...state.items },
+    squad: state.students
+      .filter((s) => s.role === 'prankster')
+      .map((s) => ({
+        id: s.id,
+        body: poseOf(s).body,
+        suspicion: s.suspicion / rules.suspicion.max,
+        controlled: s === self,
+      })),
   };
 }
 
-export function projectResult(state: GameState, rules: Rules, selfId: string): ResultView | null {
+export function projectResult(state: GameState, rules: Rules): ResultView | null {
   if (!state.outcome) return null;
   return {
     outcome: state.outcome,
@@ -94,7 +127,7 @@ export function projectResult(state: GameState, rules: Rules, selfId: string): R
     targetScore: rules.match.targetScore,
     snacks: state.tasksDone.snack,
     phones: state.tasksDone.phone,
-    caught: getStudent(state, selfId).caught,
+    caught: state.students.reduce((n, s) => n + s.caught, 0),
     escapes: state.escapes,
   };
 }

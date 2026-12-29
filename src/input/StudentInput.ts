@@ -5,7 +5,14 @@ const SENSITIVITY = 0.0022;
 const MAX_PITCH = 1.35;
 
 const HOLD_KEYS: Record<string, number> = { KeyE: Held.interact };
-const PRESS_KEYS: Record<string, number> = { KeyC: Pressed.crawl, KeyF: Pressed.sit };
+const PRESS_KEYS: Record<string, number> = {
+  KeyC: Pressed.crawl,
+  KeyF: Pressed.sit,
+  KeyQ: Pressed.switchMate,
+  Digit1: Pressed.throwPlane,
+  Digit2: Pressed.throwSmoke,
+  Digit3: Pressed.throwFlash,
+};
 /** 右键：坐着记笔记，趴着探头，由规则按姿态取用 */
 const RIGHT_BUTTON = Held.peek | Held.note;
 
@@ -102,6 +109,12 @@ export class StudentInput {
     };
     this.pressed = 0;
     return command;
+  }
+
+  /** 切换到另一个人时，视角转到那个人的朝向。 */
+  lookAlong(yaw: number): void {
+    this.yaw = yaw;
+    this.pitch = 0;
   }
 
   release(): void {

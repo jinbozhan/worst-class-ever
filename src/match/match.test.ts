@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { Held, idleCommand, Pressed } from '../core/command.ts';
 import { observeAsTeacher } from '../sim/observe.ts';
 import { Match } from './match.ts';
 import { hashState, replay } from './replay.ts';
@@ -34,4 +35,19 @@ it('看不见的学生不泄露姿态', () => {
   const match = new Match(config);
   const seen = observeAsTeacher(match.state, match.map, match.rules, []);
   expect(seen.students.every((s) => s.pose === null)).toBe(true);
+});
+
+it('中途切换队友、使用道具后，重放仍一致', () => {
+  const match = new Match({ ...config, durationSec: 30 });
+  const commands = [];
+  while (!match.state.outcome) {
+    const n = match.state.step;
+    const pressed =
+      n === 200 || n === 900 ? Pressed.switchMate : n === 400 ? Pressed.throwSmoke : 0;
+    const command = { ...idleCommand(), pressed, held: n % 300 < 200 ? Held.interact : Held.note };
+    commands.push(command);
+    match.step(command);
+  }
+  expect(match.state.controlled).not.toBe('p0');
+  expect(hashState(replay({ ...config, durationSec: 30 }, commands))).toBe(hashState(match.state));
 });

@@ -9,6 +9,12 @@ export function forward(yaw: number): { x: number; z: number } {
   return { x: -Math.sin(yaw), z: -Math.cos(yaw) };
 }
 
+export function aimVelocity(aim: { yaw: number; pitch: number }, speed: number): Vec3 {
+  const f = forward(aim.yaw);
+  const flat = Math.cos(aim.pitch) * speed;
+  return { x: f.x * flat, y: Math.sin(aim.pitch) * speed, z: f.z * flat };
+}
+
 export function yawTo(from: Vec3, to: Vec3): number {
   return Math.atan2(from.x - to.x, from.z - to.z);
 }

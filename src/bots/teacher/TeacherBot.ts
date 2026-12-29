@@ -2,7 +2,7 @@ import { Held, Pressed, type Command } from '../../core/command.ts';
 import type { NavGrid } from '../../core/nav.ts';
 import type { TeacherObservation } from '../../core/observation.ts';
 import { chance, range, type RngState } from '../../core/rng.ts';
-import { distance2d, pitchTo, yawTo, type Vec3 } from '../../core/vec.ts';
+import { angleDelta, distance2d, pitchTo, yawTo, type Vec3 } from '../../core/vec.ts';
 import { Navigator, type Steering } from '../navigator.ts';
 import type { TeacherConfig } from './config.ts';
 
@@ -15,6 +15,7 @@ type Mode =
   | { kind: 'escort' };
 
 const ARRIVED = 0.15;
+const FACING = 0.15;
 const FACE_CLASS = Math.PI;
 const FACE_BOARD = 0;
 const INVESTIGATE_RANGE = 1.2;
@@ -50,7 +51,7 @@ export class TeacherBot {
   decide(obs: TeacherObservation, dt: number): Command {
     this.modeSec += dt;
     this.sinceBoard += dt;
-    if (!obs.self.stunned) this.transition(obs, dt);
+    if (!obs.self.stunned && !obs.self.blind) this.transition(obs, dt);
     return this.act(obs, dt);
   }
 
@@ -144,6 +145,7 @@ export class TeacherBot {
   private act(obs: TeacherObservation, dt: number): Command {
     const { mode, cfg } = this;
     const { self } = obs;
+    if (self.blind) return command(idle(self.yaw));
     switch (mode.kind) {
       case 'lecture': {
         if (distance2d(self.pos, cfg.boardSpot) > ARRIVED)
@@ -205,9 +207,9 @@ export class TeacherBot {
     const dist = distance2d(self.pos, target.pos);
     const body = target.pose?.body;
     if (body === 'stunned' && dist < cfg.arrestRange) {
-      return command(this.nav.look(self.yaw, yawTo(self.pos, target.pos), dt), {
-        pressed: Pressed.arrest,
-      });
+      const steer = this.nav.look(self.yaw, yawTo(self.pos, target.pos), dt);
+      const facing = Math.abs(angleDelta(self.yaw, yawTo(self.pos, target.pos))) < FACING;
+      return command(steer, { pressed: facing ? Pressed.arrest : 0 });
     }
     const steer = this.nav.moveTo(self, target.pos, cfg.sprintSpeed, dt);
     const canThrow = self.chalkReady && dist < cfg.throwRange;

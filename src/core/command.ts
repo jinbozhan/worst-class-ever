@@ -25,6 +25,10 @@ export const Pressed = {
   sit: 2,
   throwChalk: 4,
   arrest: 8,
+  switchMate: 16,
+  throwPlane: 32,
+  throwSmoke: 64,
+  throwFlash: 128,
 } as const;
 
 export function idleCommand(yaw = 0): Command {
