@@ -1,15 +1,15 @@
 import { idleCommand, type Command } from '../core/command.ts';
 import type { SimEvent } from './context.ts';
 import { createClassroom } from './map/classroom.ts';
-import { createRules, STEP_SEC } from './rules.ts';
+import { createRules, STEP_SEC, type Side } from './rules.ts';
 import { createState, TEACHER_ID, type Student } from './state.ts';
 import { step } from './step.ts';
 
 /** 测试用的一局：可直接摆放人物并推进若干秒。 */
-export function createScene() {
+export function createScene(side: Side = 'prankster') {
   const map = createClassroom();
   const rules = createRules('homeroom');
-  const state = createState(map, rules, 1);
+  const state = createState(map, rules, 1, side);
   const find = (id: string): Student => {
     const s = state.students.find((o) => o.id === id);
     if (!s) throw new Error(`No student ${id}`);
@@ -28,5 +28,5 @@ export function createScene() {
     }
     return events;
   };
-  return { map, rules, state, find, run, player: find('p0'), classmate: find('c14') };
+  return { map, rules, state, find, run, player: find('s13'), classmate: find('s14') };
 }

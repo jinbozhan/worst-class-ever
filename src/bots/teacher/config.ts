@@ -17,6 +17,8 @@ export interface TeacherConfig {
   interruptBoardAt: number;
   loseSightSec: number;
   throwRange: number;
+  /** 瞄准误差（弧度）；AI 老师为 0 */
+  aimError: number;
   arrestRange: number;
   walkSpeed: number;
   sprintSpeed: number;

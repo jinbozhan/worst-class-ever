@@ -6,7 +6,15 @@ import type { Difficulty } from '../../src/sim/rules.ts';
 
 const [gamesArg = '100', difficulty = 'homeroom', target, only] = process.argv.slice(2);
 const games = Number(gamesArg);
-const POLICIES = ['idle', 'reckless', 'cautious', 'skilled', 'greedy'] as const;
+const POLICIES = [
+  'idle',
+  'reckless',
+  'cautious',
+  'skilled',
+  'greedy',
+  'idleTeacher',
+  'humanTeacher',
+] as const;
 
 if (isMainThread) {
   const queue = POLICIES.filter((p) => !only || only.split(',').includes(p));
@@ -25,34 +33,43 @@ if (isMainThread) {
 
 function report(policy: (typeof POLICIES)[number]): void {
   const startedAt = performance.now();
-  const runs = Array.from({ length: games }, (_, seed) =>
-    simulate(
+  // 每局只留统计数字：保留整局的命令和事件会占用上 GB 内存
+  const events = new Map<string, number>();
+  const scores: number[] = [];
+  let wins = 0;
+  let steps = 0;
+  let stuck = 0;
+  for (let seed = 0; seed < games; seed++) {
+    const run = simulate(
       {
         seed,
         difficulty: difficulty as Difficulty,
         ...(target && { targetScore: Number(target) }),
       },
       policy,
-    ),
-  );
-  const count = (type: string) =>
-    runs.reduce((n, r) => n + r.events.filter((e) => e.type === type).length, 0) / games;
-  const scores = runs.map((r) => r.match.state.score).sort((a, b) => a - b);
+    );
+    for (const e of run.events) events.set(e.type, (events.get(e.type) ?? 0) + 1);
+    scores.push(run.match.state.score);
+    wins += Number(run.match.state.outcome?.winner === 'prankster');
+    steps += run.commands.length;
+    stuck += run.match.stuckCount;
+  }
+  scores.sort((x, y) => x - y);
+  const count = (type: string) => (events.get(type) ?? 0) / games;
   const at = (q: number) => scores[Math.min(games - 1, Math.floor(q * games))];
-  const wins = runs.filter((r) => r.match.state.outcome?.winner === 'prankster').length;
   console.log(
     [
-      policy.padEnd(9),
-      `win ${((100 * wins) / games).toFixed(0)}%`,
+      policy.padEnd(12),
+      `students win ${((100 * wins) / games).toFixed(0)}%`,
       `score p5/20/30/40/50/95 ${[0.05, 0.2, 0.3, 0.4, 0.5, 0.95].map(at).join('/')}`,
-      `sec ${(runs.reduce((n, r) => n + r.commands.length, 0) / games / 60).toFixed(0)}`,
+      `sec ${(steps / games / 60).toFixed(0)}`,
       `arrested ${count('arrested').toFixed(2)}`,
       `escaped ${count('escaped').toFixed(2)}`,
       `expelled ${count('expelled').toFixed(2)}`,
       `rescued ${count('rescued').toFixed(2)}`,
       `misjudged ${count('misjudged').toFixed(2)}`,
       `chalk ${count('chalkThrown').toFixed(1)}`,
-      `stuck ${runs.reduce((n, r) => n + r.match.stuckCount, 0)}`,
+      `stuck ${stuck}`,
       `${((performance.now() - startedAt) / games).toFixed(0)} ms/game`,
     ].join('  '),
   );

@@ -29,6 +29,9 @@ export const Pressed = {
   throwPlane: 32,
   throwSmoke: 64,
   throwFlash: 128,
+  throwEraser: 256,
+  rollCall: 512,
+  radar: 1024,
 } as const;
 
 export function idleCommand(yaw = 0): Command {

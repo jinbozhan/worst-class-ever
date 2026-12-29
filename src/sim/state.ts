@@ -2,7 +2,7 @@ import type { TeacherMotion } from '../core/observation.ts';
 import { deriveRng, range, type RngState } from '../core/rng.ts';
 import type { Vec3 } from '../core/vec.ts';
 import { floorHeight, type GameMap } from './map/classroom.ts';
-import type { Rules } from './rules.ts';
+import type { Rules, Side } from './rules.ts';
 
 export type TaskId = 'snack' | 'phone';
 export type ItemId = 'plane' | 'smoke' | 'flash';
@@ -12,6 +12,7 @@ export type StudentStatus =
   | { kind: 'seated'; seat: number }
   | { kind: 'free'; stance: 'stand' | 'crawl' }
   | { kind: 'stunned'; left: number; resume: Resumable }
+  | { kind: 'called'; left: number; resume: Resumable }
   | { kind: 'escorted'; zone: number }
   | { kind: 'detained'; zone: number; left: number; escape: number; rescue: number }
   | { kind: 'expelled' };
@@ -31,6 +32,8 @@ export interface Student {
   peeking: boolean;
   /** 普通同学的无辜动作：正在做的，或距下一次的秒数 */
   fidget: { id: FidgetId | null; left: number };
+  /** 普通同学此刻是否在记笔记；若只有捣蛋学生记，老师一眼就能认出 */
+  studious: boolean;
   caught: number;
   suspicion: number;
   /** 老师上一次感知时能否看见，以及最后看见的位置 */
@@ -49,11 +52,17 @@ export interface Teacher {
   boostSec: number;
   stunSec: number;
   blindSec: number;
+  eraserCooldown: number;
+  /** 距板书期限的秒数，仅玩家当老师时有效 */
+  boardDue: number;
+  rollCallCooldown: number;
+  radarCooldown: number;
+  radarSec: number;
   escorting: string | null;
 }
 
 export interface Projectile {
-  kind: 'chalk' | ItemId;
+  kind: 'chalk' | 'eraser' | ItemId;
   pos: Vec3;
   vel: Vec3;
   /** 剩余飞行秒数 */
@@ -78,11 +87,14 @@ export interface GameState {
   tasksDone: Record<TaskId, number>;
   escapes: number;
   outcome: Outcome | null;
-  /** 玩家正在操作的捣蛋学生 */
+  /** 玩家正在操作的人：某名捣蛋学生，或老师 */
   controlled: string;
   items: Record<ItemId, number>;
   allCaughtSec: number;
   classRng: RngState;
+  rollCallRng: RngState;
+  /** 声源雷达标出的位置 */
+  pings: { pos: Vec3; left: number }[];
   teacher: Teacher;
   students: Student[];
   projectiles: Projectile[];
@@ -91,9 +103,11 @@ export interface GameState {
 
 export const TEACHER_ID = 'teacher';
 
-export function createState(map: GameMap, rules: Rules, seed: number): GameState {
+export function createState(map: GameMap, rules: Rules, seed: number, side: Side): GameState {
   const classRng = deriveRng(seed, 'class');
-  const seatsOf = (owner: Student['role']) => map.seats.filter((s) => s.owner === owner);
+  const players = map.seats.filter((s) => s.owner !== 'none');
+  const firstPrankster = players.find((s) => s.owner === 'prankster');
+  if (!firstPrankster) throw new Error('Map has no prankster seat');
   const { x, z } = map.boardSpot;
   return {
     step: 0,
@@ -102,10 +116,12 @@ export function createState(map: GameMap, rules: Rules, seed: number): GameState
     tasksDone: { snack: 0, phone: 0 },
     escapes: 0,
     outcome: null,
-    controlled: 'p0',
+    controlled: side === 'teacher' ? TEACHER_ID : studentId(firstPrankster.index),
     items: { ...rules.items.stock },
     allCaughtSec: 0,
     classRng,
+    rollCallRng: deriveRng(seed, 'rollCall'),
+    pings: [],
     teacher: {
       pos: { x, y: floorHeight(map, x, z), z },
       yaw: Math.PI,
@@ -116,28 +132,39 @@ export function createState(map: GameMap, rules: Rules, seed: number): GameState
       boostSec: 0,
       stunSec: 0,
       blindSec: 0,
+      eraserCooldown: 0,
+      boardDue: rules.teacher.boardDuty.everySec,
+      rollCallCooldown: 0,
+      radarCooldown: 0,
+      radarSec: 0,
       escorting: null,
     },
-    students: [
-      ...seatsOf('prankster').map((s, i) => createStudent(`p${i}`, 'prankster', s, 0)),
-      ...seatsOf('classmate').map((s) =>
-        createStudent(`c${s.index}`, 'classmate', s, range(classRng, 0, rules.fidget.everySec[1])),
+    // 按座位排列，顺序也不能透露身份
+    students: players.map((seat) =>
+      createStudent(
+        seat.owner === 'prankster' ? 'prankster' : 'classmate',
+        seat,
+        range(classRng, 0, rules.fidget.everySec[1]),
       ),
-    ],
+    ),
     projectiles: [],
     smokes: [],
   };
 }
 
+/** 编号只含座位号，不透露身份。 */
+export function studentId(seat: number): string {
+  return `s${seat}`;
+}
+
 function createStudent(
-  id: string,
   role: Student['role'],
   seat: { index: number; x: number; z: number },
   firstFidgetSec: number,
 ): Student {
   const pos = { x: seat.x, y: 0, z: seat.z };
   return {
-    id,
+    id: studentId(seat.index),
     role,
     seat: seat.index,
     pos,
@@ -147,6 +174,7 @@ function createStudent(
     noting: false,
     peeking: false,
     fidget: { id: null, left: firstFidgetSec },
+    studious: seat.index % 3 !== 0,
     caught: 0,
     suspicion: 0,
     seen: false,

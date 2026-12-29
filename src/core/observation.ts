@@ -5,7 +5,15 @@ import type { Vec3 } from './vec.ts';
  * 手举到嘴边可能是偷吃，也可能只是喝水。
  */
 export interface Pose {
-  body: 'seated' | 'standing' | 'crawling' | 'stunned' | 'escorted' | 'detained' | 'expelled';
+  body:
+    | 'seated'
+    | 'standing'
+    | 'called'
+    | 'crawling'
+    | 'stunned'
+    | 'escorted'
+    | 'detained'
+    | 'expelled';
   action: 'none' | 'handToMouth' | 'lookDown' | 'write' | 'peek' | 'raiseHand' | 'whisper' | 'bend';
 }
 

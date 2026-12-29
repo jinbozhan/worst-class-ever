@@ -198,3 +198,25 @@ button {
 .empty {
   opacity: 0.4;
 }
+
+.cctv {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  box-sizing: border-box;
+  width: 256px;
+  height: 144px;
+  padding: 0.2rem 0.5rem;
+  border: 2px solid #0009;
+  text-align: left;
+}
+
+.blind {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+}
+
+.urgent {
+  color: #ffb03b;
+}

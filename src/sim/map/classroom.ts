@@ -50,6 +50,8 @@ export interface GameMap {
   boardSpot: { x: number; z: number };
   detentionZones: readonly { x: number; z: number }[];
   patrolRoute: readonly { x: number; z: number }[];
+  /** 教室后方的监控探头，朝前俯视 */
+  cameras: readonly { x: number; y: number; z: number }[];
 }
 
 export function createClassroom(): GameMap {
@@ -89,6 +91,10 @@ export function createClassroom(): GameMap {
       { x: 9.75, z: 10.6 },
       { x: 9.75, z: 5 },
       { x: 5, z: 2.2 },
+    ],
+    cameras: [
+      { x: 0.6, y: 2.6, z: 11.3 },
+      { x: 9.65, y: 2.6, z: 11.3 },
     ],
   };
 }

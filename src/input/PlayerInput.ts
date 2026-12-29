@@ -4,30 +4,58 @@ import { clamp } from '../core/vec.ts';
 const SENSITIVITY = 0.0022;
 const MAX_PITCH = 1.35;
 
-const HOLD_KEYS: Record<string, number> = { KeyE: Held.interact };
-const PRESS_KEYS: Record<string, number> = {
-  KeyC: Pressed.crawl,
-  KeyF: Pressed.sit,
-  KeyQ: Pressed.switchMate,
-  Digit1: Pressed.throwPlane,
-  Digit2: Pressed.throwSmoke,
-  Digit3: Pressed.throwFlash,
+interface Buttons {
+  held?: number;
+  pressed?: number;
+}
+
+interface Bindings {
+  keys: Record<string, Buttons>;
+  left: Buttons;
+  right: Buttons;
+}
+
+const BINDINGS: Record<'prankster' | 'teacher', Bindings> = {
+  prankster: {
+    keys: {
+      KeyE: { held: Held.interact },
+      KeyC: { pressed: Pressed.crawl },
+      KeyF: { pressed: Pressed.sit },
+      KeyQ: { pressed: Pressed.switchMate },
+      Digit1: { pressed: Pressed.throwPlane },
+      Digit2: { pressed: Pressed.throwSmoke },
+      Digit3: { pressed: Pressed.throwFlash },
+    },
+    left: { held: Held.interact },
+    // 坐着记笔记，趴着探头，由规则按姿态取用
+    right: { held: Held.peek | Held.note },
+  },
+  teacher: {
+    keys: {
+      KeyE: { pressed: Pressed.arrest },
+      KeyF: { held: Held.write },
+      ShiftLeft: { held: Held.sprint },
+      KeyQ: { pressed: Pressed.rollCall },
+      KeyR: { pressed: Pressed.radar },
+    },
+    left: { pressed: Pressed.throwChalk },
+    right: { pressed: Pressed.throwEraser },
+  },
 };
-/** 右键：坐着记笔记，趴着探头，由规则按姿态取用 */
-const RIGHT_BUTTON = Held.peek | Held.note;
 
 /** 键鼠 → 命令。视角在这里实时累积，画面转动不必等仿真步。 */
-export class StudentInput {
+export class PlayerInput {
   yaw = 0;
   pitch = 0;
   private readonly keys = new Set<string>();
   private pressed = 0;
-  private leftDown = false;
-  private rightDown = false;
+  private readonly buttons = new Set<Buttons>();
   private readonly abort = new AbortController();
   private readonly element: HTMLElement;
+  private readonly bindings: Bindings;
 
-  constructor(element: HTMLElement, onUnlock: () => void) {
+  constructor(element: HTMLElement, side: keyof typeof BINDINGS, onUnlock: () => void) {
+    this.bindings = BINDINGS[side];
     this.element = element;
     const { signal } = this.abort;
     window.addEventListener(
@@ -35,7 +63,7 @@ export class StudentInput {
       (e) => {
         if (e.repeat) return;
         this.keys.add(e.code);
-        this.pressed |= PRESS_KEYS[e.code] ?? 0;
+        this.pressed |= this.bindings.keys[e.code]?.pressed ?? 0;
       },
       { signal },
     );
@@ -97,8 +125,9 @@ export class StudentInput {
   take(): Command {
     const axis = (plus: string, minus: string) =>
       Number(this.keys.has(plus)) - Number(this.keys.has(minus));
-    let held = (this.leftDown ? Held.interact : 0) | (this.rightDown ? RIGHT_BUTTON : 0);
-    for (const key of this.keys) held |= HOLD_KEYS[key] ?? 0;
+    let held = 0;
+    for (const button of this.buttons) held |= button.held ?? 0;
+    for (const key of this.keys) held |= this.bindings.keys[key]?.held ?? 0;
     const command = {
       moveX: axis('KeyD', 'KeyA'),
       moveZ: axis('KeyW', 'KeyS'),
@@ -120,8 +149,7 @@ export class StudentInput {
   release(): void {
     this.keys.clear();
     this.pressed = 0;
-    this.leftDown = false;
-    this.rightDown = false;
+    this.buttons.clear();
   }
 
   dispose(): void {
@@ -134,7 +162,12 @@ export class StudentInput {
   }
 
   private setButton(button: number, down: boolean): void {
-    if (button === 0) this.leftDown = down;
-    if (button === 2) this.rightDown = down;
+    const { left, right } = this.bindings;
+    const target = button === 0 ? left : button === 2 ? right : null;
+    if (!target) return;
+    if (down) {
+      this.buttons.add(target);
+      this.pressed |= target.pressed ?? 0;
+    } else this.buttons.delete(target);
   }
 }

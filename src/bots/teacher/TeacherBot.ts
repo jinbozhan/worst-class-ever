@@ -214,7 +214,9 @@ export class TeacherBot {
     const steer = this.nav.moveTo(self, target.pos, cfg.sprintSpeed, dt);
     const canThrow = self.chalkReady && dist < cfg.throwRange;
     if (canThrow && (body === 'seated' || body === 'standing' || body === 'crawling')) {
-      return aimed(steer, self.pos, target.pos, cfg.eyeHeight, AIM[body]);
+      const shot = aimed(steer, self.pos, target.pos, cfg.eyeHeight, AIM[body]);
+      if (cfg.aimError > 0) shot.yaw += range(this.rng, -cfg.aimError, cfg.aimError);
+      return shot;
     }
     return command(steer, { held: Held.sprint });
   }

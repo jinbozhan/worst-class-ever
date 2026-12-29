@@ -12,9 +12,17 @@ export const MATE: StudentBotConfig = {
   slipPerSec: 0.05,
   slipSec: [1, 2.5],
   restSec: 5,
+  hideAfterSec: 8,
 };
 
-const FOCUSED = { ...BODY, brazen: false, slipPerSec: 0, slipSec: [0, 0], restSec: 0 } as const;
+const FOCUSED = {
+  ...BODY,
+  brazen: false,
+  slipPerSec: 0,
+  slipSec: [0, 0],
+  restSec: 0,
+  hideAfterSec: 5,
+} as const;
 
 export const CAUTIOUS: StudentBotConfig = {
   ...FOCUSED,

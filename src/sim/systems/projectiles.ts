@@ -1,6 +1,7 @@
 import { canSee, raycast } from '../../core/geometry.ts';
 import type { Vec3 } from '../../core/vec.ts';
-import { stun, type StepContext } from '../context.ts';
+import { isHittable, stun, type StepContext } from '../context.ts';
+import type { GameMap } from '../map/classroom.ts';
 import { poseOf } from '../pose.ts';
 import type { Projectile, Student } from '../state.ts';
 
@@ -20,20 +21,21 @@ function fly(ctx: StepContext, p: Projectile): boolean {
   const floor = dir.y < 0 ? p.pos.y / -dir.y : Infinity;
   const blocked = Math.min(raycast(p.pos, dir, reach, ctx.map.boxes), floor);
   const travel = Math.min(reach, blocked);
-  const hit = p.kind === 'chalk' ? firstHit(ctx, p.pos, dir, travel) : null;
+  const hit = p.kind === 'chalk' || p.kind === 'eraser' ? firstHit(ctx, p.pos, dir, travel) : null;
   const moved = hit?.at ?? travel;
   p.pos.x += dir.x * moved;
   p.pos.y += dir.y * moved;
   p.pos.z += dir.z * moved;
   p.left -= ctx.dt;
-  if (p.kind !== 'chalk') p.vel.y -= ctx.rules.items.gravity * ctx.dt;
-  if (hit) stun(ctx, hit.student, ctx.rules.student.chalkStunSec);
+  if (p.kind !== 'chalk' && p.kind !== 'eraser') p.vel.y -= ctx.rules.items.gravity * ctx.dt;
+  if (hit && p.kind === 'chalk') stun(ctx, hit.student, ctx.rules.student.chalkStunSec);
   if (!hit && blocked > reach && p.left > 0) return true;
   land(ctx, p, dir);
   return false;
 }
 
-function land({ state, map, rules, events }: StepContext, p: Projectile, dir: Vec3): void {
+function land(ctx: StepContext, p: Projectile, dir: Vec3): void {
+  const { state, map, rules, events } = ctx;
   const pos = {
     x: p.pos.x - dir.x * SURFACE_GAP,
     y: p.pos.y - dir.y * SURFACE_GAP,
@@ -42,6 +44,10 @@ function land({ state, map, rules, events }: StepContext, p: Projectile, dir: Ve
   switch (p.kind) {
     case 'chalk':
       events.push({ type: 'chalkLanded', pos });
+      break;
+    case 'eraser':
+      burst(ctx, pos);
+      events.push({ type: 'eraserLanded', pos });
       break;
     case 'plane':
       events.push({ type: 'sound', tag: 'plane', pos, ...rules.items.planeSound });
@@ -55,13 +61,27 @@ function land({ state, map, rules, events }: StepContext, p: Projectile, dir: Ve
       break;
     case 'flash': {
       const { teacher: t } = state;
-      const walls = map.boxes.filter((b) => b.kind === 'wall');
       const eye = { ...t.pos, y: t.pos.y + rules.heights.teacherEye };
-      if (canSee(pos, eye, rules.items.flash.radius, walls))
+      if (canSee(pos, eye, rules.items.flash.radius, wallsOf(map)))
         t.blindSec = rules.items.flash.blindSec;
       events.push({ type: 'flashed', pos });
     }
   }
+}
+
+/** 粉尘范围内所有学生都被呛晕，墙能挡住，课桌不能。 */
+function burst(ctx: StepContext, pos: Vec3): void {
+  const { state, map, rules } = ctx;
+  for (const s of state.students) {
+    const body = { ...s.pos, y: s.pos.y + rules.heights.crawlBody };
+    if (canSee(pos, body, rules.teacher.eraser.radius, wallsOf(map))) {
+      stun(ctx, s, rules.student.chalkStunSec);
+    }
+  }
+}
+
+function wallsOf(map: GameMap) {
+  return map.boxes.filter((b) => b.kind === 'wall');
 }
 
 /** 命中判定不区分身份，否则扔粉笔就能验明谁是捣蛋学生。 */
@@ -73,7 +93,7 @@ function firstHit(
 ): { student: Student; at: number } | null {
   let best: { student: Student; at: number } | null = null;
   for (const student of ctx.state.students) {
-    if (student.status.kind !== 'seated' && student.status.kind !== 'free') continue;
+    if (!isHittable(student.status)) continue;
     const at = hitDistance(ctx, pos, dir, student);
     if (at !== null && at <= travel && (!best || at < best.at)) best = { student, at };
   }

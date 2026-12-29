@@ -7,11 +7,17 @@ export function clockSystem({ state, dt }: StepContext): void {
   t.chalkCooldown = Math.max(0, t.chalkCooldown - dt);
   t.boostSec = Math.max(0, t.boostSec - dt);
   t.stunSec = Math.max(0, t.stunSec - dt);
+  t.eraserCooldown = Math.max(0, t.eraserCooldown - dt);
+  t.rollCallCooldown = Math.max(0, t.rollCallCooldown - dt);
+  t.radarCooldown = Math.max(0, t.radarCooldown - dt);
+  t.radarSec = Math.max(0, t.radarSec - dt);
+  for (const ping of state.pings) ping.left -= dt;
+  state.pings = state.pings.filter((p) => p.left > 0);
   t.blindSec = Math.max(0, t.blindSec - dt);
   for (const smoke of state.smokes) smoke.left -= dt;
   state.smokes = state.smokes.filter((s) => s.left > 0);
   for (const s of state.students) {
-    if (s.status.kind !== 'stunned') continue;
+    if (s.status.kind !== 'stunned' && s.status.kind !== 'called') continue;
     s.status.left -= dt;
     if (s.status.left <= 0) s.status = s.status.resume;
   }

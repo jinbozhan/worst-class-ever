@@ -1,44 +1,40 @@
 import { useState } from 'react';
-import { DIFFICULTIES, strings, type DifficultyId } from './strings.ts';
+import type { Side } from '../view/project.ts';
+import { DIFFICULTIES, SIDES, strings, TEACHER_HELP, type DifficultyId } from './strings.ts';
 
 interface Props {
-  onStart: (difficulty: DifficultyId) => void;
+  onStart: (side: Side, difficulty: DifficultyId) => void;
   onAbout: () => void;
 }
 
 export function MenuScreen({ onStart, onAbout }: Props) {
+  const [side, setSide] = useState<Side>('prankster');
   const [difficulty, setDifficulty] = useState<DifficultyId>('homeroom');
   return (
     <main className="screen">
       <h1>{strings.brand}</h1>
       <p>{strings.tagline}</p>
-      <fieldset className="choices">
-        <legend>{strings.difficulty}</legend>
-        {DIFFICULTIES.map(({ id, name }) => (
-          <label key={id}>
-            <input
-              type="radio"
-              name="difficulty"
-              checked={id === difficulty}
-              onChange={() => {
-                setDifficulty(id);
-              }}
-            />
-            {name}
-          </label>
-        ))}
-      </fieldset>
+      <Choices legend={strings.side} options={SIDES} value={side} onChange={setSide} />
+      {side === 'prankster' && (
+        <Choices
+          legend={strings.difficulty}
+          options={DIFFICULTIES}
+          value={difficulty}
+          onChange={setDifficulty}
+        />
+      )}
       <button
         type="button"
         className="primary"
         onClick={() => {
-          onStart(difficulty);
+          // 难度描述的是 AI 老师，自己当老师时固定用默认档
+          onStart(side, side === 'teacher' ? 'homeroom' : difficulty);
         }}
       >
         {strings.start}
       </button>
       <ul className="help">
-        {strings.help.map((line) => (
+        {(side === 'teacher' ? TEACHER_HELP : strings.help).map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
@@ -46,5 +42,33 @@ export function MenuScreen({ onStart, onAbout }: Props) {
         {strings.about}
       </button>
     </main>
+  );
+}
+
+interface ChoicesProps<T extends string> {
+  legend: string;
+  options: readonly { id: T; name: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}
+
+function Choices<T extends string>({ legend, options, value, onChange }: ChoicesProps<T>) {
+  return (
+    <fieldset className="choices">
+      <legend>{legend}</legend>
+      {options.map(({ id, name }) => (
+        <label key={id}>
+          <input
+            type="radio"
+            name={legend}
+            checked={id === value}
+            onChange={() => {
+              onChange(id);
+            }}
+          />
+          {name}
+        </label>
+      ))}
+    </fieldset>
   );
 }

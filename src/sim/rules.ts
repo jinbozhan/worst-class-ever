@@ -1,10 +1,12 @@
 // 初始数值取自 charlesnty612/worst-class-ever（MIT），改动见任务设计文档。
+/** 玩家扮演的一方 */
+export type Side = 'prankster' | 'teacher';
 export type Difficulty = 'intern' | 'homeroom' | 'dean';
 
 export const STEP_SEC = 1 / 60;
 
 const BASE = {
-  match: { durationSec: 240, targetScore: 9800 },
+  match: { durationSec: 240, targetScore: { prankster: 9800, teacher: 8600 } },
   bodies: {
     stand: { radius: 0.28, height: 1.6 },
     crawl: { radius: 0.18, height: 0.5 },
@@ -43,6 +45,11 @@ const BASE = {
     misjudgeCost: 45,
     misjudgeStunSec: 1.5,
     chalk: { cost: 18, speed: 22, range: 14, cooldownSec: 0.6, hitRadius: 0.15 },
+    eraser: { cost: 35, speed: 18, range: 12, cooldownSec: 3, radius: 1.8 },
+    /** 玩家当老师时的板书义务：每 everySec 内须连续写满 holdSec */
+    boardDuty: { everySec: 35, holdSec: 4, penalty: 25 },
+    rollCall: { cooldownSec: 35, count: 2, standSec: 2, coughSound: { loudness: 75, radius: 8 } },
+    radar: { cooldownSec: 25, activeSec: 3, pingSec: 1.5 },
   },
   detention: {
     sec: 30,
@@ -72,6 +79,7 @@ const BASE = {
   /** 普通同学的无辜动作。喝水须短到单次不会引发追捕 */
   fidget: {
     everySec: [15, 35] as readonly [number, number],
+    noteProb: 0.7,
     sec: { drink: 1, raiseHand: 3, bend: 2, whisper: 2 },
   },
   suspicion: {
@@ -114,11 +122,25 @@ const DIFFICULTY = {
   dean: { fovDeg: 120, reactionSec: 0.15, feintProb: 0.45, hearingMult: 1.3 },
 };
 
-export type Rules = typeof BASE & { difficulty: (typeof DIFFICULTY)[Difficulty] };
+export type Rules = Omit<typeof BASE, 'match'> & {
+  match: MatchRules;
+  difficulty: (typeof DIFFICULTY)[Difficulty];
+};
+
+export interface MatchRules {
+  durationSec: number;
+  targetScore: number;
+}
 
 export function createRules(
   difficulty: Difficulty,
-  match: Partial<(typeof BASE)['match']> = {},
+  side: Side = 'prankster',
+  match: Partial<MatchRules> = {},
 ): Rules {
-  return { ...BASE, match: { ...BASE.match, ...match }, difficulty: DIFFICULTY[difficulty] };
+  const { durationSec, targetScore } = BASE.match;
+  return {
+    ...BASE,
+    match: { durationSec, targetScore: targetScore[side], ...match },
+    difficulty: DIFFICULTY[difficulty],
+  };
 }

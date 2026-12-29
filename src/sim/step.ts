@@ -14,6 +14,7 @@ import { outcomeSystem } from './systems/outcome.ts';
 import { perceptionSystem } from './systems/perception.ts';
 import { postureSystem } from './systems/posture.ts';
 import { projectileSystem } from './systems/projectiles.ts';
+import { radarSystem } from './systems/radar.ts';
 import { teacherActionsSystem } from './systems/teacherActions.ts';
 
 /** 顺序即规则：先结算上一步的倒计时，再处理操作，最后感知与判胜负。 */
@@ -27,6 +28,7 @@ const SYSTEMS: readonly ((ctx: StepContext) => void)[] = [
   projectileSystem,
   fidgetSystem,
   detentionSystem,
+  radarSystem,
   perceptionSystem,
   controlSystem,
   outcomeSystem,

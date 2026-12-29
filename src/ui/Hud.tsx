@@ -1,13 +1,23 @@
-import type { HudView } from '../view/project.ts';
+import type { HudView, StudentHudView } from '../view/project.ts';
+import { Bar, Clock } from './parts.tsx';
 import { controlsFor, ITEMS, mateLabel, promptFor, strings } from './strings.ts';
+import { TeacherHud } from './TeacherHud.tsx';
 
 export function Hud({ hud, notice }: { hud: HudView; notice: string | null }) {
+  return hud.side === 'teacher' ? (
+    <TeacherHud hud={hud} notice={notice} />
+  ) : (
+    <StudentHud hud={hud} notice={notice} />
+  );
+}
+
+function StudentHud({ hud, notice }: { hud: StudentHudView; notice: string | null }) {
   const { interaction } = hud;
   return (
     <div className="hud">
       <div className="danger" style={{ opacity: hud.suspicion }} />
       <div className="top">
-        <span data-testid="time">{clock(hud.timeLeft)}</span>
+        <Clock sec={hud.timeLeft} />
         <span data-testid="score">
           {hud.score} / {hud.targetScore}
         </span>
@@ -45,19 +55,4 @@ export function Hud({ hud, notice }: { hud: HudView; notice: string | null }) {
       </div>
     </div>
   );
-}
-
-function Bar({ label, value, tone }: { label: string; value: number; tone?: 'alert' }) {
-  const percent = Math.round(Math.min(1, value) * 100);
-  return (
-    <div className={`bar ${tone ?? ''}`} role="meter" aria-label={label} aria-valuenow={percent}>
-      <span>{label}</span>
-      <i style={{ width: `${percent}%` }} />
-    </div>
-  );
-}
-
-function clock(sec: number): string {
-  const s = Math.ceil(sec);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }

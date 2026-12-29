@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Pose } from '../core/observation.ts';
+import type { FigureView } from '../view/project.ts';
 
 const HIP = 0.8;
 const SEAT_DROP = 0.33;
@@ -11,8 +12,6 @@ export interface FigureLook {
   /** 胸前的亮色，用来一眼分清正面和背面 */
   front: number;
   hair: number;
-  /** 头顶的队友标记 */
-  marker?: boolean;
 }
 
 type FigureAction = Pose['action'] | 'board';
@@ -24,6 +23,8 @@ export class Figure {
   private readonly legs: THREE.Mesh;
   private readonly head = new THREE.Group();
   private readonly arm = new THREE.Group();
+  private readonly marker: THREE.Mesh;
+  private readonly props: Record<NonNullable<FigureView['prop']>, THREE.Mesh>;
   private readonly disposables: { dispose: () => void }[] = [];
 
   constructor(look: FigureLook) {
@@ -52,7 +53,21 @@ export class Figure {
       this.head,
     );
     this.root.add(this.tilt);
-    if (look.marker) this.head.add(this.box([0.12, 0.12, 0.12], 0x39d98a, [0, 0.36, 0]));
+    this.marker = this.box([0.12, 0.12, 0.12], 0x39d98a, [0, 0.36, 0]);
+    this.head.add(this.marker);
+    const hand = -ARM_LENGTH - 0.05;
+    this.props = {
+      cup: this.box([0.09, 0.15, 0.09], 0xffffff, [0, hand, 0]),
+      snack: this.box([0.16, 0.08, 0.1], 0xff8c1a, [0, hand, 0]),
+      phone: this.box([0.09, 0.02, 0.17], 0x8fd3ff, [0, hand, 0]),
+    };
+    this.arm.add(...Object.values(this.props));
+    this.setExtras(false, null);
+  }
+
+  setExtras(marked: boolean, prop: FigureView['prop']): void {
+    this.marker.visible = marked;
+    for (const [name, mesh] of Object.entries(this.props)) mesh.visible = name === prop;
   }
 
   setPose(body: Pose['body'], action: FigureAction, timeSec: number): void {

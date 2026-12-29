@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { angleDelta, type Vec3 } from '../core/vec.ts';
-import type { FigureView, GameMap, WorldView } from '../view/project.ts';
+import { TEACHER, type FigureView, type GameMap, type WorldView } from '../view/project.ts';
 import { Figure } from './Figure.ts';
 import { buildRoom } from './room.ts';
 
@@ -11,7 +11,15 @@ const TEACHER_SCALE = 1.12;
 const EYE_SMOOTHING = 12;
 const MAX_PROJECTILES = 16;
 const MAX_SMOKES = 4;
-const PROJECTILE_COLORS = { chalk: 0xffffff, plane: 0xfff3b0, smoke: 0x6d7278, flash: 0x9fe8ff };
+const MAX_PINGS = 32;
+const CCTV = { width: 256, height: 144, margin: 16, switchSec: 3.5, pitch: -0.42 };
+const PROJECTILE_COLORS = {
+  chalk: 0xffffff,
+  eraser: 0x3b4a7a,
+  plane: 0xfff3b0,
+  smoke: 0x6d7278,
+  flash: 0x9fe8ff,
+};
 
 export class SceneRenderer {
   private readonly renderer: THREE.WebGLRenderer;
@@ -35,12 +43,31 @@ export class SceneRenderer {
     }),
     MAX_SMOKES,
   );
+  private readonly pings = instances(
+    new THREE.SphereGeometry(0.16, 10, 8),
+    // 隔着桌子和人也要看得见
+    new THREE.MeshBasicMaterial({ color: 0xff3b6b, depthTest: false, transparent: true }),
+    MAX_PINGS,
+  );
+  private readonly beacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.35, 0.35, 2.4, 20, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xffb03b,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+    }),
+  );
+  private readonly cctv = new THREE.PerspectiveCamera(70, CCTV.width / CCTV.height, 0.1, 40);
+  private readonly map: GameMap;
   private eyeHeight: number | null = null;
 
   constructor(canvas: HTMLCanvasElement, map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.map = map;
     this.camera.rotation.order = 'YXZ';
+    this.cctv.rotation.x = CCTV.pitch;
     this.room = buildRoom(map);
     this.teacher.root.scale.setScalar(TEACHER_SCALE);
     const sun = new THREE.DirectionalLight(0xfff3d6, 1.6);
@@ -50,6 +77,8 @@ export class SceneRenderer {
       this.teacher.root,
       this.projectiles,
       this.smokes,
+      this.pings,
+      this.beacon,
       sun,
       new THREE.HemisphereLight(0xffffff, 0xb8a888, 1.9),
     );
@@ -81,6 +110,7 @@ export class SceneRenderer {
       const figure = this.figureFor(s);
       place(figure.root, prev.students[i] ?? s, s, alpha);
       figure.setPose(s.pose.body, s.pose.action, timeSec);
+      figure.setExtras(s.marked, s.prop);
       if (s.id === next.self.id) figure.root.visible = false;
     });
     this.drawEffects(next);
@@ -93,22 +123,27 @@ export class SceneRenderer {
     this.camera.position.copy(mix(from.pos, next.self.pos, alpha));
     this.camera.position.y += this.eyeHeight;
     this.camera.rotation.set(look.pitch, look.yaw, 0);
+    const isTeacher = next.self.id === TEACHER;
+    this.teacher.root.visible = !isTeacher;
     this.renderer.render(this.scene, this.camera);
+    if (isTeacher) this.drawCctv(timeSec);
   }
 
   dispose(): void {
     this.room.dispose();
     this.teacher.dispose();
     for (const f of this.students.values()) f.dispose();
-    for (const mesh of [this.projectiles, this.smokes]) {
+    for (const mesh of [this.projectiles, this.smokes, this.pings]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
       mesh.dispose();
     }
+    this.beacon.geometry.dispose();
+    this.beacon.material.dispose();
     this.renderer.dispose();
   }
 
-  private figureFor({ id, mate }: FigureView): Figure {
+  private figureFor({ id }: FigureView): Figure {
     const existing = this.students.get(id);
     if (existing) return existing;
     const n = this.students.size;
@@ -116,14 +151,32 @@ export class SceneRenderer {
       shirt: SHIRTS[n % SHIRTS.length] ?? 0xffffff,
       front: 0xf4f1e4,
       hair: HAIRS[n % HAIRS.length] ?? 0,
-      marker: mate,
     });
     this.students.set(id, figure);
     this.scene.add(figure.root);
     return figure;
   }
 
-  private drawEffects({ projectiles, smokes }: WorldView): void {
+  /** 右上角的监控小窗，两个探头轮换。 */
+  private drawCctv(timeSec: number): void {
+    const { cameras } = this.map;
+    const at = cameras[Math.floor(timeSec / CCTV.switchSec) % cameras.length];
+    if (!at) return;
+    this.cctv.position.set(at.x, at.y, at.z);
+    this.teacher.root.visible = true;
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const { width, height, margin } = CCTV;
+    const x = size.x - width - margin;
+    const y = size.y - height - margin;
+    this.renderer.setViewport(x, y, width, height);
+    this.renderer.setScissor(x, y, width, height);
+    this.renderer.setScissorTest(true);
+    this.renderer.render(this.scene, this.cctv);
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, size.x, size.y);
+  }
+
+  private drawEffects({ projectiles, smokes, pings, escortTo }: WorldView): void {
     const m = new THREE.Matrix4();
     this.projectiles.count = Math.min(MAX_PROJECTILES, projectiles.length);
     projectiles.slice(0, MAX_PROJECTILES).forEach(({ kind, pos }, i) => {
@@ -137,7 +190,13 @@ export class SceneRenderer {
         m.makeScale(radius, radius, radius).setPosition(pos.x, pos.y, pos.z),
       );
     });
-    for (const mesh of [this.projectiles, this.smokes]) {
+    this.pings.count = Math.min(MAX_PINGS, pings.length);
+    pings.slice(-MAX_PINGS).forEach((p, i) => {
+      this.pings.setMatrixAt(i, m.makeTranslation(p.x, p.y + 1, p.z));
+    });
+    this.beacon.visible = escortTo !== null;
+    if (escortTo) this.beacon.position.set(escortTo.x, 1.2, escortTo.z);
+    for (const mesh of [this.projectiles, this.smokes, this.pings]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }

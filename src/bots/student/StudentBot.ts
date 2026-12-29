@@ -19,6 +19,8 @@ export interface StudentBotConfig {
   slipSec: readonly [number, number];
   /** 得手后歇多久 */
   restSec: number;
+  /** 被盯着这么久后，钻到桌底玩手机 */
+  hideAfterSec: number;
   walkSpeed: number;
   crawlSpeed: number;
 }
@@ -44,6 +46,8 @@ export class StudentBot {
   private slipping = 0;
   private resting = 0;
   private lastProgress = 0;
+  private watched = 0;
+  private hiding = false;
   private rescuing: string | null = null;
   private rescueCooldown = 0;
   private planeCooldown = 0;
@@ -76,7 +80,8 @@ export class StudentBot {
     const helping = mate && this.help(obs, mate, dt);
     if (helping) return helping;
     this.rescuing = null;
-    return body === 'seated' ? this.sit(obs, dt) : this.goHome(obs, dt);
+    if (body === 'seated') return this.sit(obs, dt);
+    return this.hiding && body === 'crawling' ? this.hide(obs, dt) : this.goHome(obs, dt);
   }
 
   /** 离得最近的去救，第二近的扔纸飞机引开老师。 */
@@ -109,8 +114,37 @@ export class StudentBot {
     return { ...idleCommand(), ...PLANE_AIM, pressed: Pressed.throwPlane };
   }
 
-  /** 看不见就偷吃，可疑了就装作记笔记。 */
-  private sit({ self, teacher, exposed }: PranksterObservation, dt: number): Command {
+  /** 看不见就偷吃，可疑了就装作记笔记，一直被盯着就钻桌底。 */
+  private sit(obs: PranksterObservation, dt: number): Command {
+    this.hiding = false;
+    this.watched = obs.exposed ? this.watched + dt : 0;
+    if (this.watched >= this.cfg.hideAfterSec && this.isFar(obs)) {
+      this.watched = 0;
+      this.hiding = true;
+      this.working = false;
+      return press(Pressed.crawl);
+    }
+    return hold(this.sneak(obs, dt) ? Held.interact : Held.note);
+  }
+
+  /** 桌底被看见、老师走近或玩够一次，就坐回去。 */
+  private hide(obs: PranksterObservation, dt: number): Command {
+    const finished = this.lastProgress > 0 && obs.self.progress === 0;
+    const working = this.sneak(obs, dt);
+    if (finished || obs.exposed || !this.isFar(obs)) {
+      this.hiding = false;
+      this.working = false;
+    }
+    return hold(working ? Held.interact : 0);
+  }
+
+  private isFar({ self, teacher }: PranksterObservation): boolean {
+    return distance2d(self.pos, teacher.pos) > this.cfg.keepAway;
+  }
+
+  /** 此刻是否动手作案，含反应延迟、走神和歇息。 */
+  private sneak(obs: PranksterObservation, dt: number): boolean {
+    const { self, exposed } = obs;
     const { cfg, rng } = this;
     if (this.lastProgress > 0 && self.progress === 0) this.resting = cfg.restSec;
     this.lastProgress = self.progress;
@@ -119,17 +153,14 @@ export class StudentBot {
     if (this.working && this.slipping <= 0 && chance(rng, cfg.slipPerSec * dt)) {
       this.slipping = range(rng, ...cfg.slipSec);
     }
-    const safe =
-      (cfg.brazen || !exposed) &&
-      self.suspicion < cfg.stopAt &&
-      distance2d(self.pos, teacher.pos) > cfg.keepAway;
+    const safe = (cfg.brazen || !exposed) && self.suspicion < cfg.stopAt && this.isFar(obs);
     this.pending = safe === this.working ? 0 : this.pending + dt;
     if (this.pending >= this.reaction && this.slipping <= 0) {
       this.working = safe;
       this.pending = 0;
       this.reaction = range(rng, ...cfg.reactionSec);
     }
-    return hold(this.working && this.resting <= 0 ? Held.interact : Held.note);
+    return this.working && this.resting <= 0;
   }
 
   private goHome({ self }: PranksterObservation, dt: number): Command {

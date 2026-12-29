@@ -24,31 +24,31 @@ function standBeside(s: Student, target: Student) {
 describe('小队', () => {
   it('切换后由新的人听从玩家；跳过已出局的人', () => {
     const scene = createScene();
-    scene.find('p1').status = { kind: 'expelled' };
-    scene.run(0.01, { p0: { pressed: Pressed.switchMate } });
-    expect(scene.state.controlled).toBe('p2');
+    scene.find('s16').status = { kind: 'expelled' };
+    scene.run(0.01, { s13: { pressed: Pressed.switchMate } });
+    expect(scene.state.controlled).toBe('s22');
   });
 
   it('正在操作的人出局时自动换人，玩家不会失去控制', () => {
     const scene = createScene();
     scene.player.status = { kind: 'expelled' };
     scene.run(0.01);
-    expect(scene.state.controlled).toBe('p1');
+    expect(scene.state.controlled).toBe('s16');
   });
 
   it('按住 1 秒救出队友且不扣分，比自己开溜划算', () => {
     const scene = createScene();
     scene.state.score = 500;
-    const caught = detain(scene, 'p1');
+    const caught = detain(scene, 's16');
     standBeside(scene.player, caught);
-    scene.run(1.1, { p0: { held: Held.interact }, teacher: { yaw: 0 } });
+    scene.run(1.1, { s13: { held: Held.interact }, teacher: { yaw: 0 } });
     expect(poseOf(caught).body).toBe('standing');
     expect(scene.state.score).toBe(500);
   });
 
   it('普通同学救不了人，否则身份会暴露', () => {
     const scene = createScene();
-    const caught = detain(scene, 'p1');
+    const caught = detain(scene, 's16');
     standBeside(scene.classmate, caught);
     scene.run(1.5, { [scene.classmate.id]: { held: Held.interact } });
     expect(poseOf(caught).body).toBe('detained');
@@ -56,13 +56,13 @@ describe('小队', () => {
 
   it('全队罚站 3 秒老师获胜；只剩一人时仍有机会自己开溜', () => {
     const all = createScene();
-    ['p0', 'p1', 'p2', 'p3'].forEach((id, zone) => detain(all, id, zone));
+    ['s13', 's16', 's22', 's25'].forEach((id, zone) => detain(all, id, zone));
     all.run(3.1);
     expect(all.state.outcome?.reason).toBe('allDetained');
 
     const last = createScene();
-    for (const id of ['p1', 'p2', 'p3']) last.find(id).status = { kind: 'expelled' };
-    detain(last, 'p0');
+    for (const id of ['s16', 's22', 's25']) last.find(id).status = { kind: 'expelled' };
+    detain(last, 's13');
     last.run(5);
     expect(last.state.outcome).toBeNull();
   });
@@ -76,15 +76,15 @@ describe('音乐阶段', () => {
       scene.run(4.05, { [id]: { held: Held.interact }, teacher: { yaw: 0 } });
       return scene.state.score;
     };
-    expect(scoreBy('p0')).toBe(180);
-    expect(scoreBy('p1')).toBe(120);
+    expect(scoreBy('s13')).toBe(180);
+    expect(scoreBy('s16')).toBe(120);
   });
 });
 
 describe('道具', () => {
   it('纸飞机落地发声，足以打断写字的老师；用完为止', () => {
     const scene = createScene();
-    const events = scene.run(1, { p0: { pressed: Pressed.throwPlane, pitch: -0.5 } });
+    const events = scene.run(1, { s13: { pressed: Pressed.throwPlane, pitch: -0.5 } });
     const sounds = events.filter((e) => e.type === 'sound');
     expect(sounds).toHaveLength(scene.rules.items.stock.plane);
     expect(sounds[0]?.loudness).toBeGreaterThanOrEqual(scene.rules.teacherAi.interruptBoardAt);
@@ -95,7 +95,7 @@ describe('道具', () => {
     const suspicionAfter = (smoke: boolean) => {
       const scene = createScene();
       if (smoke) scene.state.smokes.push({ pos: { ...scene.player.pos, y: 0.9 }, left: 1 });
-      const eat = { p0: { held: Held.interact }, teacher: { yaw: Math.PI } };
+      const eat = { s13: { held: Held.interact }, teacher: { yaw: Math.PI } };
       scene.run(0.9, eat);
       const during = scene.player.suspicion;
       scene.run(1, eat);
@@ -134,7 +134,7 @@ describe('普通同学的无辜动作', () => {
   function watch(id: FidgetId) {
     const scene = createScene();
     // 最靠近讲台的座位，怀疑涨得最快
-    const front = scene.find('c2');
+    const front = scene.find('s2');
     front.fidget = { id, left: scene.rules.fidget.sec[id] };
     scene.run(3.5, { teacher: { yaw: Math.PI } });
     return scene;
@@ -142,7 +142,7 @@ describe('普通同学的无辜动作', () => {
 
   it.each(['drink', 'raiseHand', 'bend', 'whisper'] as const)('%s 单次不会引发追捕', (id) => {
     const scene = createScene();
-    const front = scene.find('c2');
+    const front = scene.find('s2');
     front.fidget = { id, left: scene.rules.fidget.sec[id] };
     let peak = 0;
     for (let i = 0; i < 35; i++) {
@@ -154,7 +154,7 @@ describe('普通同学的无辜动作', () => {
   });
 
   it('做完会停下，并安排下一次', () => {
-    expect(watch('drink').find('c2').fidget.id).toBeNull();
+    expect(watch('drink').find('s2').fidget.id).toBeNull();
   });
 
   it('老师看到的喝水与偷吃完全一样', () => {
@@ -163,7 +163,7 @@ describe('普通同学的无辜动作', () => {
       act(scene);
       scene.player.seen = true;
       const seen = observeAsTeacher(scene.state, scene.map, scene.rules, []);
-      return seen.students.find((s) => s.id === 'p0');
+      return seen.students.find((s) => s.id === 's13');
     };
     expect(poseSeen((s) => (s.player.fidget.id = 'drink'))).toEqual(
       poseSeen((s) => (s.player.task.active = true)),

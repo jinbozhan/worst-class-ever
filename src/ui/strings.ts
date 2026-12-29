@@ -1,4 +1,12 @@
-import type { Cue, HudView, Interaction, ItemId, Outcome } from '../view/project.ts';
+import type {
+  Cue,
+  Interaction,
+  ItemId,
+  Outcome,
+  Side,
+  StudentHudView,
+  TeacherHudView,
+} from '../view/project.ts';
 
 /** 全部用户可见文字。名称集中在 brand，公开发布前可一处替换。 */
 export const strings = {
@@ -13,6 +21,14 @@ export const strings = {
   reload: '重新加载',
   difficulty: '老师',
   start: '开始上课',
+  side: '扮演',
+  studentScore: '学生得分',
+  arrests: '抓到',
+  stamina: '体力',
+  cctv: '监控',
+  writing: '写板书，体力恢复中',
+  boardDue: '写板书期限',
+  secondsLeft: '秒',
   help: [
     '老师背对你时，按住 E 或左键作案；被看见会涨怀疑',
     '听声音：写字声停了，就是老师要回头了',
@@ -30,7 +46,7 @@ export const strings = {
   quit: '回到首页',
   result: '结算',
   win: '你赢了',
-  lose: '老师赢了',
+  lose: '你输了',
   score: '得分',
   snacks: '偷吃',
   phones: '玩手机',
@@ -54,11 +70,26 @@ export const DIFFICULTIES = [
 
 export type DifficultyId = (typeof DIFFICULTIES)[number]['id'];
 
+const SEATS_PER_ROW = 6;
+
+export const SIDES: readonly { id: Side; name: string }[] = [
+  { id: 'prankster', name: '捣蛋学生' },
+  { id: 'teacher', name: '老师' },
+];
+
+export const TEACHER_HELP = [
+  '找出混在 24 名普通同学里的 4 名捣蛋学生，别让他们凑够分',
+  '先用粉笔打晕，再走近按 E 抓人；抓错会罚体力并愣住',
+  '嚼东西有声音；喝水的手里是白色水杯，偷吃的是橙色零食',
+  '每 35 秒内要在讲台面向黑板按住 F 写满 4 秒，体力也靠它恢复',
+  '老盯着讲台下没用，他们会钻到桌底，得走下去看',
+];
+
 export const OUTCOMES: Record<Outcome['reason'], string> = {
-  targetReached: '目标分达成，这节课没白上',
-  timeUp: '下课了，分数还差一点',
-  allExpelled: '全队都被请出了教室',
-  allDetained: '全队一起罚站，没人能救了',
+  targetReached: '捣蛋学生达成了目标分',
+  timeUp: '下课了，捣蛋学生没凑够分',
+  allExpelled: '捣蛋学生全被请出了教室',
+  allDetained: '捣蛋学生全在罚站，没人能救了',
 };
 
 export function promptFor(interaction: Interaction): string {
@@ -69,7 +100,7 @@ export function promptFor(interaction: Interaction): string {
   return interaction.task === 'snack' ? '按住 E 偷吃' : '按住 E 玩手机';
 }
 
-export function controlsFor(hud: HudView): string {
+export function controlsFor(hud: StudentHudView): string {
   switch (hud.body) {
     case 'seated':
       return 'C 趴下 · F 起身 · 右键 记笔记（怀疑消得更快）';
@@ -86,7 +117,32 @@ export function controlsFor(hud: HudView): string {
   }
 }
 
-export function noticeFor(cue: Cue): string | null {
+function teacherNotice(cue: Cue): string | null {
+  switch (cue.kind) {
+    case 'arrested':
+      return '抓对了！押到发光的位置';
+    case 'misjudged':
+      return '抓错人了！';
+    case 'escaped':
+    case 'rescued':
+      return '有人从罚站区跑了！';
+    case 'expelled':
+      return '一名捣蛋学生被请出教室';
+    case 'dutyMissed':
+      return '板书没写，体力下降';
+    case 'rollCalled':
+      return `点名：${(cue.seats ?? []).map(seatName).join('、')}`;
+    default:
+      return null;
+  }
+}
+
+function seatName(seat: number): string {
+  return `第 ${Math.floor(seat / SEATS_PER_ROW) + 1} 排第 ${(seat % SEATS_PER_ROW) + 1} 座`;
+}
+
+export function noticeFor(cue: Cue, side: Side): string | null {
+  if (side === 'teacher') return teacherNotice(cue);
   if (cue.kind === 'arrested' && !cue.mine) return '有队友被抓了！';
   if (!cue.mine) return null;
   switch (cue.kind) {
@@ -111,8 +167,9 @@ export const ITEMS: readonly { id: ItemId; key: string; name: string }[] = [
   { id: 'flash', key: '3', name: '闪光弹' },
 ];
 
-const BODY_NAMES: Record<HudView['body'], string> = {
+const BODY_NAMES: Record<StudentHudView['body'], string> = {
   seated: '坐着',
+  called: '被点名',
   standing: '站着',
   crawling: '趴着',
   stunned: '被打晕',
@@ -121,6 +178,28 @@ const BODY_NAMES: Record<HudView['body'], string> = {
   expelled: '已出局',
 };
 
-export function mateLabel(index: number, body: HudView['body']): string {
+export function mateLabel(index: number, body: StudentHudView['body']): string {
   return `${index + 1} 号 ${BODY_NAMES[body]}`;
+}
+
+export function teacherTools(hud: TeacherHudView): { id: string; label: string; ready: boolean }[] {
+  const wait = (sec: number) => (sec > 0 ? ` ${Math.ceil(sec)}` : '');
+  return [
+    { id: 'chalk', label: '左键 粉笔', ready: hud.chalkReady && !hud.escorting },
+    { id: 'eraser', label: '右键 黑板擦', ready: hud.eraserReady && !hud.escorting },
+    {
+      id: 'rollCall',
+      label: `Q 点名${wait(hud.rollCallCooldown)}`,
+      ready: hud.rollCallCooldown <= 0,
+    },
+    { id: 'radar', label: `R 声源雷达${wait(hud.radarCooldown)}`, ready: hud.radarCooldown <= 0 },
+  ];
+}
+
+export function teacherHint(hud: TeacherHudView): string {
+  if (hud.stunned) return '抓错人，愣住了…';
+  if (hud.blind) return '被闪光弹晃了眼！';
+  if (hud.escorting) return '押到发光的位置';
+  if (hud.canArrest) return '按 E 抓人';
+  return 'WASD 走动 · Shift 跑 · 在讲台面向黑板按住 F 写板书';
 }

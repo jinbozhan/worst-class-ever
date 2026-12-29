@@ -19,7 +19,7 @@ export function ResultScreen({ result, seed, onRestart, onQuit }: Props) {
   ];
   return (
     <div className="overlay" role="dialog" aria-label={strings.result}>
-      <h2>{result.outcome.winner === 'prankster' ? strings.win : strings.lose}</h2>
+      <h2>{result.won ? strings.win : strings.lose}</h2>
       <p>{OUTCOMES[result.outcome.reason]}</p>
       <dl>
         {rows.map(([label, value]) => (

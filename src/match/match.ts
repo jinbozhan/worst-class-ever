@@ -1,19 +1,23 @@
 import { MATE } from '../bots/student/config.ts';
 import { StudentBot } from '../bots/student/StudentBot.ts';
 import { TeacherBot } from '../bots/teacher/TeacherBot.ts';
+import type { TeacherConfig } from '../bots/teacher/config.ts';
 import type { Command } from '../core/command.ts';
+import type { TeacherObservation } from '../core/observation.ts';
 import { NavGrid } from '../core/nav.ts';
 import { deriveRng } from '../core/rng.ts';
 import type { SimEvent } from '../sim/context.ts';
 import { CELL, createClassroom, NAV_BOUNDS, type GameMap } from '../sim/map/classroom.ts';
 import { observeAsPrankster, observeAsTeacher } from '../sim/observe.ts';
-import { createRules, STEP_SEC, type Difficulty, type Rules } from '../sim/rules.ts';
+import { createRules, STEP_SEC, type Difficulty, type Rules, type Side } from '../sim/rules.ts';
 import { createState, TEACHER_ID, type GameState } from '../sim/state.ts';
 import { step } from '../sim/step.ts';
 
 export interface MatchConfig {
   seed: number;
   difficulty: Difficulty;
+  /** 默认扮演捣蛋学生 */
+  side?: Side;
   durationSec?: number;
   targetScore?: number;
 }
@@ -32,23 +36,15 @@ export class Match {
   constructor(config: MatchConfig) {
     this.config = config;
     const { durationSec, targetScore } = config;
-    this.rules = createRules(config.difficulty, {
+    this.rules = createRules(config.difficulty, config.side, {
       ...(durationSec !== undefined && { durationSec }),
       ...(targetScore !== undefined && { targetScore }),
     });
     this.map = createClassroom();
     this.nav = new NavGrid(NAV_BOUNDS, CELL, this.map.boxes, this.rules.bodies);
-    this.state = createState(this.map, this.rules, config.seed);
-    const { teacher, teacherAi, difficulty, heights } = this.rules;
+    this.state = createState(this.map, this.rules, config.seed, config.side ?? 'prankster');
     this.teacher = new TeacherBot(
-      {
-        ...teacher,
-        ...teacherAi,
-        ...difficulty,
-        eyeHeight: heights.teacherEye,
-        boardSpot: this.map.boardSpot,
-        patrolRoute: this.map.patrolRoute,
-      },
+      this.teacherConfig(),
       deriveRng(config.seed, 'teacher'),
       this.nav,
     );
@@ -59,6 +55,23 @@ export class Match {
     );
   }
 
+  teacherConfig(): TeacherConfig {
+    const { teacher, teacherAi, difficulty, heights } = this.rules;
+    return {
+      ...teacher,
+      ...teacherAi,
+      ...difficulty,
+      aimError: 0,
+      eyeHeight: heights.teacherEye,
+      boardSpot: this.map.boardSpot,
+      patrolRoute: this.map.patrolRoute,
+    };
+  }
+
+  observeTeacher(): TeacherObservation {
+    return observeAsTeacher(this.state, this.map, this.rules, this.lastEvents);
+  }
+
   /** 全场 AI 卡住的次数，正常为 0 */
   get stuckCount(): number {
     return [...this.mates.values()].reduce((n, b) => n + b.stuckCount, this.teacher.stuckCount);
@@ -67,8 +80,10 @@ export class Match {
   /** player 是发给当前操作对象的命令，其余队友由 AI 决定。 */
   step(player: Command): readonly SimEvent[] {
     const { state, map, rules } = this;
-    const seen = observeAsTeacher(state, map, rules, this.lastEvents);
-    const commands = new Map([[TEACHER_ID, this.teacher.decide(seen, STEP_SEC)]]);
+    const playsTeacher = state.controlled === TEACHER_ID;
+    const commands = new Map([
+      [TEACHER_ID, playsTeacher ? player : this.teacher.decide(this.observeTeacher(), STEP_SEC)],
+    ]);
     for (const s of state.students) {
       if (s.id === state.controlled) commands.set(s.id, player);
       else {

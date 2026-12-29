@@ -1,4 +1,4 @@
-import { next, range } from '../../core/rng.ts';
+import { chance, next, range } from '../../core/rng.ts';
 import type { StepContext } from '../context.ts';
 import type { FidgetId } from '../state.ts';
 
@@ -9,8 +9,12 @@ export function fidgetSystem({ state, rules, dt }: StepContext): void {
   for (const s of state.students) {
     if (s.role !== 'classmate' || s.status.kind !== 'seated') continue;
     s.fidget.left -= dt;
-    if (s.fidget.left > 0) continue;
+    if (s.fidget.left > 0) {
+      s.noting = s.studious && !s.fidget.id;
+      continue;
+    }
     if (s.fidget.id) {
+      s.studious = chance(state.classRng, rules.fidget.noteProb);
       s.fidget = { id: null, left: range(state.classRng, ...rules.fidget.everySec) };
     } else {
       const id = FIDGETS[Math.floor(next(state.classRng) * FIDGETS.length)] ?? 'drink';

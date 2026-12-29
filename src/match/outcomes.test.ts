@@ -16,6 +16,15 @@ it.each([1, 2, 3])('莽撞玩家赢不了，还会有人出局（种子 %i）', 
   expect(match.stuckCount).toBe(0);
 });
 
-it('熟练玩家能赢，说明目标分可达', () => {
-  expect(simulate({ ...config, seed: 7 }, 'skilled').match.state.outcome?.winner).toBe('prankster');
+// 单局有输有赢，具体胜率由平衡工具衡量
+it('熟练玩家在几局内至少赢一次，说明目标分够得着', () => {
+  const wins = (seed: number) =>
+    simulate({ ...config, seed }, 'skilled').match.state.outcome?.winner === 'prankster';
+  expect([1, 2, 3, 4, 5].some(wins)).toBe(true);
+});
+
+it('只会站着盯人的老师会输，否则老师模式没有游戏性', () => {
+  const { match } = simulate({ ...config, seed: 1 }, 'idleTeacher');
+  expect(match.state.outcome?.winner).toBe('prankster');
+  expect(match.stuckCount).toBe(0);
 });

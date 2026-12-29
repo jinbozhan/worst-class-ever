@@ -1,5 +1,5 @@
 import { GameAudio } from '../audio/GameAudio.ts';
-import { StudentInput } from '../input/StudentInput.ts';
+import { PlayerInput } from '../input/PlayerInput.ts';
 import { Match, type MatchConfig } from '../match/match.ts';
 import { SceneRenderer } from '../render/SceneRenderer.ts';
 import { STEP_SEC } from '../sim/rules.ts';
@@ -29,7 +29,7 @@ export interface SessionEvents {
 export class GameSession {
   private readonly match: Match;
   private readonly renderer: SceneRenderer;
-  private readonly input: StudentInput;
+  private readonly input: PlayerInput;
   private readonly audio = new GameAudio();
   private readonly observer: ResizeObserver;
   private readonly events: SessionEvents;
@@ -48,10 +48,11 @@ export class GameSession {
     this.events = events;
     this.match = new Match(config);
     this.renderer = new SceneRenderer(canvas, this.match.map);
-    this.input = new StudentInput(canvas, () => {
+    this.input = new PlayerInput(canvas, config.side ?? 'prankster', () => {
       this.pause();
     });
     this.prev = this.next = this.snapshot();
+    this.input.lookAlong(this.next.self.yaw);
     this.observer = new ResizeObserver(() => {
       this.renderer.resize(canvas.clientWidth, canvas.clientHeight);
     });
@@ -134,7 +135,8 @@ export class GameSession {
   }
 
   private snapshot(): WorldView {
-    return projectWorld(this.match.state, this.match.rules);
+    const { state, map, rules } = this.match;
+    return projectWorld(state, map, rules);
   }
 
   private publishHud(): void {

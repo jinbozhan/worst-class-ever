@@ -22,8 +22,8 @@ export function App() {
     case 'menu':
       return (
         <MenuScreen
-          onStart={(difficulty) => {
-            const config = { seed: randomSeed(), difficulty, ...matchOptionsFromUrl() };
+          onStart={(side, difficulty) => {
+            const config = { seed: randomSeed(), side, difficulty, ...matchOptionsFromUrl() };
             setScreen({ kind: 'game', config, round: 0 });
           }}
           onAbout={() => {

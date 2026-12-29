@@ -48,6 +48,12 @@ it('中途切换队友、使用道具后，重放仍一致', () => {
     commands.push(command);
     match.step(command);
   }
-  expect(match.state.controlled).not.toBe('p0');
+  expect(match.state.controlled).not.toBe('s13');
   expect(hashState(replay({ ...config, durationSec: 30 }, commands))).toBe(hashState(match.state));
+});
+
+it('老师模式的录像重放一致', () => {
+  const { match, commands } = simulate({ ...config, durationSec: 60 }, 'humanTeacher');
+  const replayed = replay({ ...config, side: 'teacher', durationSec: 60 }, commands);
+  expect(hashState(replayed)).toBe(hashState(match.state));
 });

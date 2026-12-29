@@ -28,7 +28,7 @@ export default function GameScreen({ config, onRestart, onQuit }: Props) {
     const current = new GameSession(canvas.current, config, {
       onHud: setHud,
       onCue: (cue) => {
-        const text = noticeFor(cue);
+        const text = noticeFor(cue, config.side ?? 'prankster');
         if (text) setNotice(text);
       },
       onPause: () => {
