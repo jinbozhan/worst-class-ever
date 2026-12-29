@@ -16,6 +16,7 @@ import {
   type ResultView,
   type WorldView,
 } from '../view/project.ts';
+import { isTouch } from './device.ts';
 
 /** 卡顿时最多补算这么多，避免越补越慢 */
 const MAX_FRAME_SEC = 0.25;
@@ -33,7 +34,7 @@ export interface SessionEvents {
 export class GameSession {
   private readonly match: Match;
   private readonly renderer: SceneRenderer;
-  private readonly input: PlayerInput;
+  readonly input: PlayerInput;
   private readonly audio = new GameAudio();
   private readonly captions = new Captions();
   private readonly canvas: HTMLCanvasElement;
@@ -76,7 +77,7 @@ export class GameSession {
     document.addEventListener('visibilitychange', this.onVisibility);
     canvas.addEventListener('webglcontextlost', this.onContextLost);
     this.publishHud();
-    this.input.lock();
+    this.lockMouse();
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -100,7 +101,11 @@ export class GameSession {
     this.paused = false;
     this.lastTime = null;
     this.audio.setPaused(false);
-    this.input.lock();
+    this.lockMouse();
+  }
+
+  private lockMouse(): void {
+    if (!isTouch()) this.input.lock();
   }
 
   dispose(): void {

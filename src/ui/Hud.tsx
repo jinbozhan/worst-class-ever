@@ -2,22 +2,29 @@ import type { Caption } from '../view/captions.ts';
 import type { HudView, StudentHudView } from '../view/project.ts';
 import { captionText } from './captionText.ts';
 import { Bar, Clock } from './parts.tsx';
-import { controlsFor, ITEMS, mateLabel, promptFor, strings } from './strings.ts';
+import { controlsFor, ITEMS, mateLabel, promptFor, strings, verbFor } from './strings.ts';
 import { TeacherHud } from './TeacherHud.tsx';
 
 interface Common {
   notice: string | null;
   tip: string | null;
   captions: readonly Caption[];
+  touch: boolean;
 }
 
-export function Hud({ hud, notice, tip, captions }: Common & { hud: HudView }) {
+export interface SideProps<H> {
+  hud: H;
+  notice: string | null;
+  touch: boolean;
+}
+
+export function Hud({ hud, notice, tip, captions, touch }: Common & { hud: HudView }) {
   return (
     <>
       {hud.side === 'teacher' ? (
-        <TeacherHud hud={hud} notice={notice} />
+        <TeacherHud hud={hud} notice={notice} touch={touch} />
       ) : (
-        <StudentHud hud={hud} notice={notice} />
+        <StudentHud hud={hud} notice={notice} touch={touch} />
       )}
       <div className="guide">
         {tip && (
@@ -34,7 +41,7 @@ export function Hud({ hud, notice, tip, captions }: Common & { hud: HudView }) {
   );
 }
 
-function StudentHud({ hud, notice }: { hud: StudentHudView; notice: string | null }) {
+function StudentHud({ hud, notice, touch }: SideProps<StudentHudView>) {
   const { interaction } = hud;
   return (
     <div className="hud">
@@ -58,18 +65,7 @@ function StudentHud({ hud, notice }: { hud: StudentHudView; notice: string | nul
           </li>
         ))}
       </ul>
-      <ul className="items">
-        {ITEMS.map(({ id, key, name }) => (
-          <li key={id} className={hud.items[id] === 0 ? 'empty' : ''}>
-            {key} {name} × <span data-testid={id}>{hud.items[id]}</span>
-          </li>
-        ))}
-      </ul>
-      {hud.notesLeft > 0 && (
-        <p className={`note ${hud.canPassNote ? '' : 'empty'}`}>
-          {strings.note} × {hud.notesLeft}
-        </p>
-      )}
+      {!touch && <Inventory hud={hud} />}
       <div className="dot" />
       <div className="bottom">
         {notice && <p className="notice">{notice}</p>}
@@ -84,9 +80,34 @@ function StudentHud({ hud, notice }: { hud: StudentHudView; notice: string | nul
           </p>
         )}
         {hud.noteProgress > 0 && <Bar label={strings.passing} value={hud.noteProgress} />}
-        {interaction && <Bar label={promptFor(interaction)} value={interaction.progress} />}
-        <p className="controls">{controlsFor(hud)}</p>
+        {interaction && (
+          <Bar
+            label={touch ? verbFor(interaction) : promptFor(interaction)}
+            value={interaction.progress}
+          />
+        )}
+        {!touch && <p className="controls">{controlsFor(hud)}</p>}
       </div>
     </div>
+  );
+}
+
+/** 触屏上由道具按钮代替。 */
+function Inventory({ hud }: { hud: StudentHudView }) {
+  return (
+    <>
+      <ul className="items">
+        {ITEMS.map(({ id, key, name }) => (
+          <li key={id} className={hud.items[id] === 0 ? 'empty' : ''}>
+            {key} {name} × <span data-testid={id}>{hud.items[id]}</span>
+          </li>
+        ))}
+      </ul>
+      {hud.notesLeft > 0 && (
+        <p className={`note ${hud.canPassNote ? '' : 'empty'}`}>
+          {strings.note} × {hud.notesLeft}
+        </p>
+      )}
+    </>
   );
 }

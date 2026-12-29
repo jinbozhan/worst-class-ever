@@ -3,6 +3,7 @@ import type { Settings } from '../core/settings.ts';
 import type { MatchConfig } from '../match/match.ts';
 import type { FigureAssets } from '../render/figureAssets.ts';
 import { noticeFor } from '../ui/strings.ts';
+import type { TouchPad } from '../ui/TouchControls.tsx';
 import { advanceTip } from '../ui/tips.ts';
 import type { Caption } from '../view/captions.ts';
 import type { HudView, ResultView } from '../view/project.ts';
@@ -63,7 +64,15 @@ export function useSession(
     setPaused(false);
     session.current?.resume();
   };
-  return { side, hud, captions, tip, notice, paused, result, resume };
+  const pause = () => {
+    session.current?.pause();
+  };
+  const pad: TouchPad = {
+    move: (x, z) => session.current?.input.move(x, z),
+    hold: (flag, on) => session.current?.input.hold(flag, on),
+    press: (flag) => session.current?.input.press(flag),
+  };
+  return { side, hud, captions, tip, notice, paused, result, resume, pause, pad };
 }
 
 /** 一段时间后自动消失的提示。 */

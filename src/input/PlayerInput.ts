@@ -2,6 +2,7 @@ import { Held, Pressed, type Command } from '../core/command.ts';
 import { clamp } from '../core/vec.ts';
 
 const RADIANS_PER_PIXEL = 0.0022;
+const TOUCH_RADIANS_PER_PIXEL = 0.006;
 const MAX_PITCH = 1.35;
 
 interface Buttons {
@@ -47,7 +48,7 @@ const BINDINGS: Record<'prankster' | 'teacher', Bindings> = {
   },
 };
 
-/** 键鼠 → 命令。视角在这里实时累积，画面转动不必等仿真步。 */
+/** 键鼠、触屏 → 命令。视角在这里实时累积，画面转动不必等仿真步。 */
 export class PlayerInput {
   yaw = 0;
   pitch = 0;
@@ -55,85 +56,65 @@ export class PlayerInput {
   private readonly keys = new Set<string>();
   private pressed = 0;
   private readonly buttons = new Set<Buttons>();
+  /** 触屏摇杆与按键 */
+  private readonly touch = { x: 0, z: 0, held: 0 };
+  /** 正在拖动视角的手指或鼠标 */
+  private drag: { id: number; x: number; y: number } | null = null;
+  /** 锁定失败后改为按住拖动转视角 */
+  private lockFailed = false;
   private readonly abort = new AbortController();
   private readonly element: HTMLElement;
   private readonly bindings: Bindings;
 
-  constructor(element: HTMLElement, side: keyof typeof BINDINGS, onUnlock: () => void) {
+  constructor(element: HTMLElement, side: keyof typeof BINDINGS, onPause: () => void) {
     this.bindings = BINDINGS[side];
     this.element = element;
-    const { signal } = this.abort;
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.repeat) return;
-        this.keys.add(e.code);
-        this.pressed |= this.bindings.keys[e.code]?.pressed ?? 0;
-      },
-      { signal },
-    );
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code), { signal });
-    window.addEventListener(
-      'blur',
+    this.listenKeyboard(onPause);
+    this.listenMouse(onPause);
+    this.listenDrag();
+  }
+
+  /** 浏览器可能拒绝（例如刚按过 Esc）或不支持（iPhone），此时改用拖动。 */
+  lock(): void {
+    if (!('requestPointerLock' in this.element)) {
+      this.lockFailed = true;
+      return;
+    }
+    // 旧版 Safari 不返回 Promise
+    Promise.resolve(this.element.requestPointerLock()).then(
       () => {
-        this.release();
+        this.lockFailed = false;
       },
-      { signal },
-    );
-    window.addEventListener(
-      'mouseup',
-      (e) => {
-        this.setButton(e.button, false);
-      },
-      { signal },
-    );
-    element.addEventListener(
-      'mousedown',
-      (e) => {
-        // 失去锁定后的第一次点击只用来重新锁定
-        if (this.isLocked()) this.setButton(e.button, true);
-        else this.lock();
-      },
-      { signal },
-    );
-    element.addEventListener(
-      'contextmenu',
-      (e) => {
-        e.preventDefault();
-      },
-      { signal },
-    );
-    document.addEventListener(
-      'mousemove',
-      (e) => {
-        this.turn(e);
-      },
-      { signal },
-    );
-    document.addEventListener(
-      'pointerlockchange',
       () => {
-        if (!this.isLocked()) onUnlock();
+        this.lockFailed = true;
       },
-      { signal },
     );
   }
 
-  /** 浏览器可能拒绝（例如刚按过 Esc），此时玩家点一下画面即可再次锁定。 */
-  lock(): void {
-    this.element.requestPointerLock().catch(() => undefined);
+  move(x: number, z: number): void {
+    this.touch.x = x;
+    this.touch.z = z;
+  }
+
+  hold(flag: number, on: boolean): void {
+    if (on) this.touch.held |= flag;
+    else this.touch.held &= ~flag;
+  }
+
+  press(flag: number): void {
+    this.pressed |= flag;
   }
 
   /** 取出这一步的命令；“按下”只生效一次。 */
   take(): Command {
     const axis = (plus: string, minus: string) =>
       Number(this.keys.has(plus)) - Number(this.keys.has(minus));
-    let held = 0;
+    let { held } = this.touch;
     for (const button of this.buttons) held |= button.held ?? 0;
     for (const key of this.keys) held |= this.bindings.keys[key]?.held ?? 0;
     const command = {
-      moveX: axis('KeyD', 'KeyA'),
-      moveZ: axis('KeyW', 'KeyS'),
+      moveX: axis('KeyD', 'KeyA') + this.touch.x,
+      moveZ: axis('KeyW', 'KeyS') + this.touch.z,
       yaw: this.yaw,
       pitch: this.pitch,
       held,
@@ -153,6 +134,9 @@ export class PlayerInput {
     this.keys.clear();
     this.pressed = 0;
     this.buttons.clear();
+    this.move(0, 0);
+    this.touch.held = 0;
+    this.drag = null;
   }
 
   dispose(): void {
@@ -160,11 +144,105 @@ export class PlayerInput {
     if (this.isLocked()) document.exitPointerLock();
   }
 
-  private turn({ movementX, movementY }: MouseEvent): void {
-    if (!this.isLocked()) return;
-    const rate = RADIANS_PER_PIXEL * this.sensitivity;
-    this.yaw -= movementX * rate;
-    this.pitch = clamp(this.pitch - movementY * rate, -MAX_PITCH, MAX_PITCH);
+  private listenKeyboard(onPause: () => void): void {
+    const { signal } = this.abort;
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.repeat) return;
+        // 鼠标锁定时浏览器自己处理 Esc；没锁定时由这里暂停
+        if (e.code === 'Escape') onPause();
+        this.keys.add(e.code);
+        this.pressed |= this.bindings.keys[e.code]?.pressed ?? 0;
+      },
+      { signal },
+    );
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code), { signal });
+    window.addEventListener(
+      'blur',
+      () => {
+        this.release();
+      },
+      { signal },
+    );
+  }
+
+  private listenMouse(onUnlock: () => void): void {
+    const { signal } = this.abort;
+    const { element } = this;
+    window.addEventListener(
+      'mouseup',
+      (e) => {
+        this.setButton(e.button, false);
+      },
+      { signal },
+    );
+    element.addEventListener(
+      'mousedown',
+      (e) => {
+        // 失去锁定后的第一次点击只用来重新锁定；锁不上就直接当操作用
+        if (this.isLocked() || this.lockFailed) this.setButton(e.button, true);
+        if (!this.isLocked()) this.lock();
+      },
+      { signal },
+    );
+    element.addEventListener(
+      'contextmenu',
+      (e) => {
+        e.preventDefault();
+      },
+      { signal },
+    );
+    document.addEventListener(
+      'mousemove',
+      (e) => {
+        if (this.isLocked()) this.turn(e.movementX, e.movementY, RADIANS_PER_PIXEL);
+      },
+      { signal },
+    );
+    document.addEventListener(
+      'pointerlockchange',
+      () => {
+        if (!this.isLocked()) onUnlock();
+      },
+      { signal },
+    );
+  }
+
+  private listenDrag(): void {
+    const { signal } = this.abort;
+    this.element.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (this.isLocked() || this.drag) return;
+        this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        // 触摸不再产生后续的鼠标事件，以免触发左键操作
+        if (e.pointerType === 'touch') e.preventDefault();
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'pointermove',
+      ({ pointerId, pointerType, clientX, clientY }) => {
+        const { drag } = this;
+        if (drag?.id !== pointerId || this.isLocked()) return;
+        const rate = pointerType === 'touch' ? TOUCH_RADIANS_PER_PIXEL : RADIANS_PER_PIXEL;
+        this.turn(clientX - drag.x, clientY - drag.y, rate);
+        this.drag = { id: pointerId, x: clientX, y: clientY };
+      },
+      { signal },
+    );
+    const end = (e: PointerEvent) => {
+      if (this.drag?.id === e.pointerId) this.drag = null;
+    };
+    window.addEventListener('pointerup', end, { signal });
+    window.addEventListener('pointercancel', end, { signal });
+  }
+
+  private turn(dx: number, dy: number, radiansPerPixel: number): void {
+    const rate = radiansPerPixel * this.sensitivity;
+    this.yaw -= dx * rate;
+    this.pitch = clamp(this.pitch - dy * rate, -MAX_PITCH, MAX_PITCH);
   }
 
   private isLocked(): boolean {

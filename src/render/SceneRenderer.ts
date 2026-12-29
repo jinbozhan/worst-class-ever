@@ -11,7 +11,15 @@ const EYE_SMOOTHING = 12;
 const MAX_PROJECTILES = 16;
 const MAX_SMOKES = 4;
 const MAX_PINGS = 32;
-const CCTV = { width: 256, height: 144, margin: 16, switchSec: 3.5, pitch: -0.42 };
+/** 与 styles.css 的 .cctv 一致 */
+const CCTV = {
+  width: 256,
+  maxShare: 0.22,
+  aspect: 16 / 9,
+  margin: 16,
+  switchSec: 3.5,
+  pitch: -0.42,
+};
 const PROJECTILE_COLORS = {
   chalk: 0xffffff,
   eraser: 0x3b4a7a,
@@ -58,7 +66,7 @@ export class SceneRenderer {
       side: THREE.DoubleSide,
     }),
   );
-  private readonly cctv = new THREE.PerspectiveCamera(70, CCTV.width / CCTV.height, 0.1, 40);
+  private readonly cctv = new THREE.PerspectiveCamera(70, CCTV.aspect, 0.1, 40);
   private readonly sun = new THREE.DirectionalLight(0xffe2b0, 2.6);
   private readonly map: GameMap;
   private readonly assets: FigureAssets;
@@ -188,7 +196,9 @@ export class SceneRenderer {
     this.cctv.position.set(at.x, at.y, at.z);
     this.teacher.root.visible = true;
     const size = this.renderer.getSize(new THREE.Vector2());
-    const { width, height, margin } = CCTV;
+    const { margin } = CCTV;
+    const width = Math.min(CCTV.width, size.x * CCTV.maxShare);
+    const height = width / CCTV.aspect;
     const x = size.x - width - margin;
     const y = size.y - height - margin;
     this.renderer.setViewport(x, y, width, height);

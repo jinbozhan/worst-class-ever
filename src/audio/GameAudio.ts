@@ -70,12 +70,18 @@ export class GameAudio {
   private readonly ctx = new AudioContext();
   private readonly master: GainNode;
   private readonly noise: AudioBuffer;
+  private paused = false;
+  private readonly unlock = () => {
+    // 手机浏览器只允许在触摸时启动声音
+    if (!this.paused && this.ctx.state === 'suspended') void this.ctx.resume();
+  };
   private walked = 0;
   private untilStroke = 0;
   private untilBeat = 0;
   private beat = 0;
 
   constructor() {
+    window.addEventListener('pointerdown', this.unlock);
     this.master = this.ctx.createGain();
     this.master.connect(this.ctx.destination);
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate * NOISE_SEC, this.ctx.sampleRate);
@@ -88,6 +94,7 @@ export class GameAudio {
   }
 
   setPaused(paused: boolean): void {
+    this.paused = paused;
     void (paused ? this.ctx.suspend() : this.ctx.resume());
   }
 
@@ -115,6 +122,7 @@ export class GameAudio {
   }
 
   dispose(): void {
+    window.removeEventListener('pointerdown', this.unlock);
     void this.ctx.close();
   }
 

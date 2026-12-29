@@ -30,5 +30,5 @@ it('新手照着提示做，每条都能完成', () => {
   act({ pressed: Pressed.switchMate }, 0.5);
   expect(tip).toBe(4);
   act({ pressed: Pressed.throwPlane }, 0.5);
-  expect(tipText('prankster', tip)).toBeNull();
+  expect(tipText('prankster', tip, false)).toBeNull();
 });

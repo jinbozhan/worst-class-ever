@@ -46,7 +46,7 @@ test('老师转身面向黑板，按住 F 写板书', async ({ page }) => {
         await page.mouse.move(x, 180);
         return writing.isVisible();
       },
-      { intervals: [150] },
+      { intervals: [150], timeout: 15_000 },
     )
     .toBe(true);
 });

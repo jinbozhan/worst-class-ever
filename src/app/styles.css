@@ -147,8 +147,9 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 0.8rem;
+  overflow: auto;
   background: #10201ad9;
 }
 
@@ -204,8 +205,8 @@ button {
   top: 16px;
   right: 16px;
   box-sizing: border-box;
-  width: 256px;
-  height: 144px;
+  width: min(256px, 22vw);
+  aspect-ratio: 16 / 9;
   padding: 0.2rem 0.5rem;
   border: 2px solid #0009;
   text-align: left;
@@ -268,4 +269,126 @@ button {
 .settings output {
   min-width: 3rem;
   font-variant-numeric: tabular-nums;
+}
+
+.touch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.touch button,
+.stick {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.touch button {
+  min-width: 3.6rem;
+  min-height: 2.9rem;
+  padding: 0.2rem 0.5rem;
+  background: #10201aa0;
+  font-size: 0.85rem;
+}
+
+.touch .pause {
+  position: absolute;
+  top: 0.5rem;
+  left: calc(0.5rem + env(safe-area-inset-left));
+}
+
+.keys {
+  position: absolute;
+  right: calc(0.8rem + env(safe-area-inset-right));
+  bottom: 0.8rem;
+  display: grid;
+  grid-template-columns: repeat(3, 4.4rem);
+  gap: 0.4rem;
+}
+
+.touch .main {
+  grid-column: 2 / 4;
+  min-height: 4rem;
+  background: #c8402fc0;
+  font-size: 1.05rem;
+}
+
+.strip {
+  position: absolute;
+  top: 0.5rem;
+  right: calc(0.8rem + env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: repeat(3, 4.4rem);
+  gap: 0.3rem;
+}
+
+.touch .strip button {
+  font-size: 0.75rem;
+}
+
+.stick {
+  position: absolute;
+  bottom: 1rem;
+  left: calc(1rem + env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 8.5rem;
+  height: 8.5rem;
+  border: 2px solid #f4f1e480;
+  border-radius: 50%;
+  background: #10201a60;
+}
+
+.stick i {
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 50%;
+  background: #f4f1e4b0;
+}
+
+.game canvas {
+  touch-action: none;
+}
+
+.rotate {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .squad {
+    bottom: auto;
+    top: 4rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+
+  .guide {
+    top: 10rem;
+    max-width: 15rem;
+    font-size: 0.8rem;
+  }
+
+  .top {
+    gap: 1rem;
+    font-size: 1rem;
+  }
+
+  .notice {
+    font-size: 1.1rem;
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .rotate {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    background: #10201a;
+    font-size: 1.4rem;
+  }
 }

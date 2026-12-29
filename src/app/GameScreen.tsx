@@ -5,7 +5,10 @@ import { loadFigureAssets } from '../render/figureAssets.ts';
 import { Hud } from '../ui/Hud.tsx';
 import { PauseMenu } from '../ui/PauseMenu.tsx';
 import { ResultScreen } from '../ui/ResultScreen.tsx';
+import { TouchControls } from '../ui/TouchControls.tsx';
+import { strings } from '../ui/strings.ts';
 import { tipText } from '../ui/tips.ts';
+import { isTouch } from './device.ts';
 import { useSession } from './useSession.ts';
 
 interface Props {
@@ -22,8 +25,9 @@ export default function GameScreen({ config, settings, onSettings, onRestart, on
   const game = useSession(canvas, config, assets, settings);
   const { side, hud, result } = game;
 
+  const touch = isTouch();
   const wantsTips = settings.tips[side];
-  const tip = wantsTips ? tipText(side, game.tip) : null;
+  const tip = wantsTips ? tipText(side, game.tip, touch) : null;
   const learned = wantsTips && tip === null;
   useEffect(() => {
     if (learned) onSettings({ ...settings, tips: { ...settings.tips, [side]: false } });
@@ -38,8 +42,13 @@ export default function GameScreen({ config, settings, onSettings, onRestart, on
           notice={game.notice}
           tip={tip}
           captions={settings.captions ? game.captions : []}
+          touch={touch}
         />
       )}
+      {hud && touch && !result && !game.paused && (
+        <TouchControls hud={hud} pad={game.pad} onPause={game.pause} />
+      )}
+      {touch && <p className="rotate">{strings.rotate}</p>}
       {game.paused && !result && (
         <PauseMenu
           settings={settings}

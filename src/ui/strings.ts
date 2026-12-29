@@ -22,6 +22,23 @@ export const strings = {
   captions: '声音字幕（听不见或静音时开启）',
   tips: '新手提示',
   tip: '提示',
+  touchSwitch: '换人',
+  touchPass: '传纸条',
+  touchNote: '记笔记',
+  touchPeek: '探头',
+  touchRise: '起身',
+  touchSit: '坐下',
+  touchStand: '站起',
+  touchCrawl: '趴下',
+  touchAct: '作案',
+  touchRadar: '雷达',
+  touchRollCall: '点名',
+  touchSprint: '跑',
+  touchWrite: '写板书',
+  touchEraser: '黑板擦',
+  touchChalk: '粉笔',
+  touchArrest: '抓人',
+  rotate: '请把手机横过来玩',
   back: '返回',
   creditPrefix: '玩法与数值参考自开源项目 ',
   creditSuffix: '（MIT 许可），代码重新实现。',
@@ -40,14 +57,6 @@ export const strings = {
   writing: '写板书，体力恢复中',
   boardDue: '写板书期限',
   secondsLeft: '秒',
-  help: [
-    '老师背对你时，按住 E 或左键作案；被看见会涨怀疑',
-    '听声音：写字声停了，就是老师要回头了',
-    '被抓后，趁老师写字按住 E 开溜；队友也能过来救',
-    'Q 切换队友，1 纸飞机引开老师，2 烟雾弹挡视线，3 闪光弹致盲',
-    '讲台上的粉笔盒、后门外办公室里的午饭值更多分；办公室柜子上有钳子',
-    '最后 80 秒响起音乐，亲手得手 ×1.5 分',
-  ],
   suspicion: '怀疑',
   music: '♪ 亲手得手 ×1.5',
   you: '你',
@@ -98,14 +107,6 @@ export const SIDES: readonly { id: Side; name: string }[] = [
   { id: 'teacher', name: '老师' },
 ];
 
-export const TEACHER_HELP = [
-  '找出混在 24 名普通同学里的 4 名捣蛋学生，别让他们凑够分',
-  '先用粉笔打晕，再走近按 E 抓人；抓错会罚体力并愣住',
-  '嚼东西有声音；喝水的手里是白色水杯，偷吃的是橙色零食',
-  '每 35 秒内要在讲台面向黑板按住 F 写满 4 秒，体力也靠它恢复',
-  '老盯着讲台下没用，他们会钻到桌底，得走下去看',
-];
-
 export const OUTCOMES: Record<Outcome['reason'], string> = {
   targetReached: '捣蛋学生达成了目标分',
   timeUp: '下课了，捣蛋学生没凑够分',
@@ -113,21 +114,24 @@ export const OUTCOMES: Record<Outcome['reason'], string> = {
   allDetained: '捣蛋学生全在罚站，没人能救了',
 };
 
-const TASK_PROMPTS: Record<TaskId, string> = {
-  snack: '按住 E 偷吃',
-  phone: '按住 E 玩手机',
-  note: '按住 G 传纸条',
-  chalkSwap: '按住 E 调包粉笔',
-  lunch: '按住 E 偷吃老师的午饭',
-  pliers: '按住 E 拿走钳子',
+const TASK_VERBS: Record<TaskId, string> = {
+  snack: '偷吃',
+  phone: '玩手机',
+  note: '传纸条',
+  chalkSwap: '调包粉笔',
+  lunch: '偷吃老师的午饭',
+  pliers: '拿走钳子',
 };
 
 export function promptFor(interaction: Interaction): string {
-  if (interaction.kind === 'escape') {
-    return interaction.ready ? '按住 E 开溜' : '等老师写字时再溜';
-  }
-  if (interaction.kind === 'rescue') return '按住 E 救队友';
-  return TASK_PROMPTS[interaction.task];
+  if (interaction.kind === 'escape' && !interaction.ready) return '等老师写字时再溜';
+  return `按住 E ${verbFor(interaction)}`;
+}
+
+export function verbFor(interaction: Interaction): string {
+  if (interaction.kind === 'escape') return '开溜';
+  if (interaction.kind === 'rescue') return '救队友';
+  return TASK_VERBS[interaction.task];
 }
 
 export function controlsFor(hud: StudentHudView): string {
@@ -229,10 +233,11 @@ export function teacherTools(hud: TeacherHudView): { id: string; label: string; 
   ];
 }
 
-export function teacherHint(hud: TeacherHudView): string {
+export function teacherHint(hud: TeacherHudView, touch: boolean): string {
   if (hud.stunned) return '动弹不得…';
   if (hud.blind) return '被闪光弹晃了眼！';
   if (hud.escorting) return '押到发光的位置';
+  if (touch) return '';
   if (hud.canArrest) return '按 E 抓人';
   return 'WASD 走动 · Shift 跑 · 在讲台面向黑板按住 F 写板书';
 }

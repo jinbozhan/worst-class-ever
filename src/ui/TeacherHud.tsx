@@ -1,8 +1,9 @@
 import type { TeacherHudView } from '../view/project.ts';
+import type { SideProps } from './Hud.tsx';
 import { Bar, Clock } from './parts.tsx';
 import { strings, teacherHint, teacherTools } from './strings.ts';
 
-export function TeacherHud({ hud, notice }: { hud: TeacherHudView; notice: string | null }) {
+export function TeacherHud({ hud, notice, touch }: SideProps<TeacherHudView>) {
   return (
     <div className="hud">
       {hud.blind && <div className="blind" />}
@@ -17,13 +18,15 @@ export function TeacherHud({ hud, notice }: { hud: TeacherHudView; notice: strin
       </div>
       <Bar label={strings.stamina} value={hud.stamina} />
       <div className="cctv">{strings.cctv}</div>
-      <ul className="items">
-        {teacherTools(hud).map(({ id, label, ready }) => (
-          <li key={id} data-testid={id} className={ready ? '' : 'empty'}>
-            {label}
-          </li>
-        ))}
-      </ul>
+      {!touch && (
+        <ul className="items">
+          {teacherTools(hud).map(({ id, label, ready }) => (
+            <li key={id} data-testid={id} className={ready ? '' : 'empty'}>
+              {label}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="dot" />
       <div className="bottom">
         {notice && <p className="notice">{notice}</p>}
@@ -34,7 +37,7 @@ export function TeacherHud({ hud, notice }: { hud: TeacherHudView; notice: strin
             {strings.boardDue} {Math.ceil(hud.boardDue)} {strings.secondsLeft}
           </p>
         )}
-        <p className="controls">{teacherHint(hud)}</p>
+        <p className="controls">{teacherHint(hud, touch)}</p>
       </div>
     </div>
   );
