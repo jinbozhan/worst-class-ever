@@ -1,13 +1,36 @@
+import type { Caption } from '../view/captions.ts';
 import type { HudView, StudentHudView } from '../view/project.ts';
+import { captionText } from './captionText.ts';
 import { Bar, Clock } from './parts.tsx';
 import { controlsFor, ITEMS, mateLabel, promptFor, strings } from './strings.ts';
 import { TeacherHud } from './TeacherHud.tsx';
 
-export function Hud({ hud, notice }: { hud: HudView; notice: string | null }) {
-  return hud.side === 'teacher' ? (
-    <TeacherHud hud={hud} notice={notice} />
-  ) : (
-    <StudentHud hud={hud} notice={notice} />
+interface Common {
+  notice: string | null;
+  tip: string | null;
+  captions: readonly Caption[];
+}
+
+export function Hud({ hud, notice, tip, captions }: Common & { hud: HudView }) {
+  return (
+    <>
+      {hud.side === 'teacher' ? (
+        <TeacherHud hud={hud} notice={notice} />
+      ) : (
+        <StudentHud hud={hud} notice={notice} />
+      )}
+      <div className="guide">
+        {tip && (
+          <p className="tip">
+            {strings.tip}：{tip}
+          </p>
+        )}
+        {captions.map((c) => {
+          const text = captionText(c);
+          return text && <p key={c.kind}>{text}</p>;
+        })}
+      </div>
+    </>
   );
 }
 

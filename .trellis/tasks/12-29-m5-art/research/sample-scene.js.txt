@@ -1,0 +1,73 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Match } from '/src/match/match.ts';
+import { SceneRenderer } from '/src/render/SceneRenderer.ts';
+import { projectWorld } from '/src/view/project.ts';
+const q = new URLSearchParams(location.search); const side = q.get('side'); const styled = q.get('styled');
+const m = new Match({ seed: 1, difficulty: 'homeroom', side });
+const r = new SceneRenderer(document.getElementById('c'), m.map); r.resize(1280, 720);
+const st = (i) => m.state.students.find((s) => s.id === i);
+for (const s of m.state.students) s.noting = s.studious;
+st('s14').fidget.id = 'drink'; st('s9').fidget.id = 'raiseHand'; st('s9').noting = false; st('s14').noting = false;
+st('s16').task = { id: 'snack', sec: 1, active: true }; st('s16').noting = false;
+const cr = st('s25'); if (side === 'teacher') { cr.status = { kind: 'free', stance: 'crawl' }; cr.pos = { x: 4.7, y: 0, z: 5.1 }; cr.yaw = 0.6; }
+if (side === 'prankster') { m.state.teacher.pos = { x: 4.3, y: 0.25, z: 1.1 }; m.state.teacher.yaw = q.get('write') ? 0 : Math.PI + 0.25; m.state.teacher.motion = q.get('write') ? 'write' : 'idle'; }
+else { m.state.teacher.pos = { x: 5.1, y: 0, z: 2.2 }; }
+const w = projectWorld(m.state, m.map, m.rules);
+const look = side === 'teacher' ? { yaw: Math.PI, pitch: -0.28 } : { yaw: -0.25, pitch: -0.02 };
+r.draw(w, w, 0, look, 1, 0);
+if (styled) await style();
+document.title = 'ready';
+
+async function style() {
+  const { scene, camera, renderer } = r;
+  const loader = new GLTFLoader();
+  const models = {};
+  for (const c of 'bcefq') models[c] = (await loader.loadAsync(`./character-${c}.glb`)).scene;
+  const K = 1.6 / 2.7, SEAT = 0.14;
+  const recolor = (tex, turn) => {
+    const cv = document.createElement('canvas'); cv.width = tex.image.width; cv.height = tex.image.height;
+    const g = cv.getContext('2d'); g.drawImage(tex.image, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height); const col = new THREE.Color(), h = {};
+    for (let i = 0; i < d.data.length; i += 4) {
+      col.setRGB(d.data[i] / 255, d.data[i + 1] / 255, d.data[i + 2] / 255); col.getHSL(h); const deg = h.h * 360;
+      if (h.s > 0.2 && (deg < 8 || deg > 48)) { col.setHSL((h.h + turn) % 1, h.s * 0.9, h.l); d.data[i] = col.r * 255; d.data[i + 1] = col.g * 255; d.data[i + 2] = col.b * 255; }
+    }
+    g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(cv); t.flipY = tex.flipY; t.colorSpace = tex.colorSpace; t.offset.copy(tex.offset); t.repeat.copy(tex.repeat); t.center.copy(tex.center); t.rotation = tex.rotation; t.channel = tex.channel; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.magFilter = tex.magFilter; t.minFilter = tex.minFilter; return t;
+  };
+  const build = (key, turn, scale, pose, prop, writing) => {
+    const g = new THREE.Group(); const o = models[key].clone(true); o.rotation.y = Math.PI; o.scale.setScalar(K * scale); g.add(o);
+    let mat; o.traverse((n) => { if (n.isMesh) { mat ??= new THREE.MeshLambertMaterial({ map: turn ? recolor(n.material.map, turn) : n.material.map }); n.material = mat; n.castShadow = n.receiveShadow = true; } });
+    const p = (n) => o.getObjectByName(n); const { body, action } = pose; p('head').scale.multiplyScalar(0.74);
+    if (body === 'seated') { o.position.y = -SEAT; p('leg-left').rotation.x = p('leg-right').rotation.x = -Math.PI / 2; p('arm-left').rotation.x = p('arm-right').rotation.x = -0.75; }
+    if (body === 'crawling') { o.rotation.x = 0; const t = new THREE.Group(); g.remove(o); t.add(o); t.rotation.x = -Math.PI / 2; t.position.set(0, 0.2, 0.9); g.add(t); p('head').rotation.x = -1.1; p('arm-left').rotation.x = -2.6; p('arm-right').rotation.x = -2.9; p('leg-left').rotation.x = 0.25; }
+    if (action === 'handToMouth') { p('arm-right').rotation.set(-2.1, 0, 0.45); }
+    if (action === 'raiseHand') { p('arm-right').rotation.x = -Math.PI; }
+    if (action === 'write') { p('head').rotation.x = 0.35; p('arm-right').rotation.x = -1.0; }
+    if (writing) p('arm-right').rotation.x = -2.2;
+    if (prop) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.28, 0.2), new THREE.MeshLambertMaterial({ color: prop === 'cup' ? 0xffffff : 0xff8c1a })); b.position.set(-0.2, -1.05, 0); p('arm-right').add(b); }
+    return g;
+  };
+  const keys = 'bcef', turns = [0, 0.33, 0.58, 0.8, 0.15, 0.45];
+  w.students.forEach((s, i) => { r.students.get(s.id).root.visible = false; if (s.id === w.self.id) return;
+    const g = build(keys[(i * 7 + (i >> 2)) % 4], turns[(i * 5 + 1) % 6], 1, s.pose, s.prop); g.position.set(s.pos.x, s.pos.y, s.pos.z); g.rotation.y = s.yaw; scene.add(g); });
+  r.teacher.root.visible = false;
+  const t = build('q', 0, 1.12, { body: 'standing', action: 'none' }, null, w.teacher.motion === 'write'); t.position.set(w.teacher.pos.x, w.teacher.pos.y, w.teacher.pos.z); t.rotation.y = w.teacher.yaw; if (side !== 'teacher') scene.add(t);
+  // 光照与材质
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+  scene.background = new THREE.Color(0xbfe3ff);
+  scene.children.filter((o) => o.isLight).forEach((l) => scene.remove(l));
+  scene.add(new THREE.HemisphereLight(0xeaf4ff, 0xb08a5a, 1.7));
+  const sun = new THREE.DirectionalLight(0xffe2b0, 2.6); sun.position.set(10, 9, 9); sun.target.position.set(4, 0, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
+  const tex = (wd, ht, fn) => { const c = document.createElement('canvas'); c.width = wd; c.height = ht; fn(c.getContext('2d')); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; return x; };
+  const wood = tex(1024, 1024, (g) => { for (let y = 0; y < 16; y++) for (let x = -1; x < 4; x++) { const v = Math.sin(y * 12.9 + x * 78.2) * 8; g.fillStyle = `hsl(30 42% ${58 + v * 0.7}%)`; g.fillRect(x * 256 + (y % 2) * 128, y * 64, 254, 62); } });
+  wood.wrapS = wood.wrapT = THREE.RepeatWrapping; wood.repeat.set(3, 4);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(13, 15.5), new THREE.MeshLambertMaterial({ map: wood })); floor.rotation.x = -Math.PI / 2; floor.position.set(4, 0.004, 7.5); floor.receiveShadow = true; scene.add(floor);
+  const board = tex(1500, 450, (g) => { g.fillStyle = '#24513f'; g.fillRect(0, 0, 1500, 450); g.fillStyle = '#ffffff14'; for (let i = 0; i < 40; i++) g.fillRect((i * 397) % 1500, (i * 131) % 450, 220, 12); g.fillStyle = '#f3f1e2'; g.font = '92px sans-serif'; g.fillText('第三课  勾股定理', 90, 150); g.font = '80px sans-serif'; g.fillText('a² + b² = c²', 140, 300); g.strokeStyle = '#f3f1e2'; g.lineWidth = 6; g.strokeRect(1080, 110, 0, 220); g.beginPath(); g.moveTo(1080, 110); g.lineTo(1080, 330); g.lineTo(1360, 330); g.closePath(); g.stroke(); });
+  const bm = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.35), new THREE.MeshLambertMaterial({ map: board })); bm.position.set(5.15, 1.72, 0.05); scene.add(bm);
+  for (const [x, y, ww, hh] of [[5.15, 2.43, 4.7, 0.08], [5.15, 1.02, 4.7, 0.1], [2.85, 1.72, 0.08, 1.45], [7.45, 1.72, 0.08, 1.45]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(ww, hh, 0.1), new THREE.MeshLambertMaterial({ color: 0x9a6b3c })); f.position.set(x, y, 0.06); scene.add(f); }
+  for (const z of [3, 5.8, 8.6]) { const win = new THREE.Mesh(new THREE.PlaneGeometry(2, 1.3), new THREE.MeshBasicMaterial({ color: 0xcfeaff })); win.position.set(10.22, 1.75, z); win.rotation.y = -Math.PI / 2; scene.add(win);
+    for (const [yy, zz, h, d] of [[1.07, z, 0.08, 2.1], [2.43, z, 0.08, 2.1], [1.75, z - 1.02, 1.4, 0.08], [1.75, z + 1.02, 1.4, 0.08], [1.75, z, 1.4, 0.05]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, d), new THREE.MeshLambertMaterial({ color: 0xffffff })); f.position.set(10.2, yy, zz); scene.add(f); } }
+  r.room.root.traverse((o) => { if (o.isInstancedMesh || o.isMesh) { const wall = o.isInstancedMesh && o.material.color.getHex() === 0xe9e2cf; o.receiveShadow = true; o.castShadow = !wall && o.position.y < 2.5; } });
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(13, 15.5), new THREE.MeshBasicMaterial({ color: 0xe9e4d6 })); ceil.rotation.x = Math.PI / 2; ceil.position.set(4, 2.99, 7.5); scene.add(ceil);
+  renderer.render(scene, camera);
+}

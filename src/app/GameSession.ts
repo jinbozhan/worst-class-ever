@@ -1,8 +1,11 @@
+import type { Settings } from '../core/settings.ts';
 import { GameAudio } from '../audio/GameAudio.ts';
 import { PlayerInput } from '../input/PlayerInput.ts';
 import { Match, type MatchConfig } from '../match/match.ts';
+import type { FigureAssets } from '../render/figureAssets.ts';
 import { SceneRenderer } from '../render/SceneRenderer.ts';
 import { STEP_SEC } from '../sim/rules.ts';
+import { Captions, type Caption } from '../view/captions.ts';
 import {
   projectCues,
   projectHud,
@@ -19,10 +22,11 @@ const MAX_FRAME_SEC = 0.25;
 const HUD_INTERVAL_SEC = 0.05;
 
 export interface SessionEvents {
-  onHud: (hud: HudView) => void;
+  onHud: (hud: HudView, captions: Caption[]) => void;
   onCue: (cue: Cue) => void;
   onPause: () => void;
   onEnd: (result: ResultView) => void;
+  onError: (error: Error) => void;
 }
 
 /** 一局游戏的运行时：固定步长推进规则，画面在两步之间插值。 */
@@ -31,6 +35,8 @@ export class GameSession {
   private readonly renderer: SceneRenderer;
   private readonly input: PlayerInput;
   private readonly audio = new GameAudio();
+  private readonly captions = new Captions();
+  private readonly canvas: HTMLCanvasElement;
   private readonly observer: ResizeObserver;
   private readonly events: SessionEvents;
   private readonly onVisibility = () => {
@@ -44,10 +50,20 @@ export class GameSession {
   private sinceHud = 0;
   private paused = false;
 
-  constructor(canvas: HTMLCanvasElement, config: MatchConfig, events: SessionEvents) {
+  private readonly onContextLost = () => {
+    this.fail(new Error('WebGL context lost'));
+  };
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    config: MatchConfig,
+    assets: FigureAssets,
+    events: SessionEvents,
+  ) {
+    this.canvas = canvas;
     this.events = events;
     this.match = new Match(config);
-    this.renderer = new SceneRenderer(canvas, this.match.map);
+    this.renderer = new SceneRenderer(canvas, this.match.map, assets);
     this.input = new PlayerInput(canvas, config.side ?? 'prankster', () => {
       this.pause();
     });
@@ -58,9 +74,16 @@ export class GameSession {
     });
     this.observer.observe(canvas);
     document.addEventListener('visibilitychange', this.onVisibility);
+    canvas.addEventListener('webglcontextlost', this.onContextLost);
     this.publishHud();
     this.input.lock();
     this.frame = requestAnimationFrame(this.tick);
+  }
+
+  applySettings({ volume, sensitivity, quality }: Settings): void {
+    this.audio.setVolume(volume);
+    this.input.sensitivity = sensitivity;
+    this.renderer.setQuality(quality);
   }
 
   pause(): void {
@@ -83,6 +106,7 @@ export class GameSession {
   dispose(): void {
     cancelAnimationFrame(this.frame);
     document.removeEventListener('visibilitychange', this.onVisibility);
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.observer.disconnect();
     this.input.dispose();
     this.audio.dispose();
@@ -93,16 +117,28 @@ export class GameSession {
     this.frame = requestAnimationFrame(this.tick);
     const dt = this.lastTime === null ? 0 : Math.min(MAX_FRAME_SEC, (time - this.lastTime) / 1000);
     this.lastTime = time;
-    if (!this.paused) this.advance(dt);
-    this.renderer.draw(
-      this.prev,
-      this.next,
-      this.accumulator / STEP_SEC,
-      this.input,
-      this.match.state.step * STEP_SEC,
-      dt,
-    );
+    try {
+      if (!this.paused) this.advance(dt);
+      this.renderer.draw(
+        this.prev,
+        this.next,
+        this.accumulator / STEP_SEC,
+        this.input,
+        this.match.state.step * STEP_SEC,
+        dt,
+      );
+    } catch (error) {
+      this.fail(error instanceof Error ? error : new Error(String(error)));
+    }
   };
+
+  /** 帧循环里的异常 React 捕获不到，须主动上报。 */
+  private fail(error: Error): void {
+    cancelAnimationFrame(this.frame);
+    console.error(error);
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.events.onError(error);
+  }
 
   private advance(dt: number): void {
     this.accumulator += dt;
@@ -123,7 +159,9 @@ export class GameSession {
     this.next = this.snapshot();
     if (state.controlled !== self) this.input.lookAlong(this.next.self.yaw);
     this.audio.update(this.prev, this.next, this.input.yaw, STEP_SEC);
-    for (const cue of projectCues(events, self)) {
+    const cues = projectCues(events, self);
+    this.captions.update(this.prev, this.next, cues, this.input.yaw, STEP_SEC);
+    for (const cue of cues) {
       this.audio.cue(cue);
       this.events.onCue(cue);
     }
@@ -142,6 +180,6 @@ export class GameSession {
   private publishHud(): void {
     this.sinceHud = 0;
     const { state, map, rules } = this.match;
-    this.events.onHud(projectHud(state, map, rules));
+    this.events.onHud(projectHud(state, map, rules), this.captions.list());
   }
 }

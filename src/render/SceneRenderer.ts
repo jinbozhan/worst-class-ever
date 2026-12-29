@@ -1,12 +1,11 @@
 import * as THREE from 'three';
+import type { Settings } from '../core/settings.ts';
 import { angleDelta, type Vec3 } from '../core/vec.ts';
 import { TEACHER, type FigureView, type GameMap, type WorldView } from '../view/project.ts';
 import { Figure } from './Figure.ts';
+import type { FigureAssets } from './figureAssets.ts';
 import { buildRoom, type Room } from './room.ts';
 
-const SHIRTS = [0x5b8def, 0xe07a5f, 0x81b29a, 0xf2cc8f, 0x9d79bc, 0x6fb3b8];
-const HAIRS = [0x2a211c, 0x3d2b1f, 0x1c1c22];
-const TEACHER_LOOK = { shirt: 0x2f2f3a, front: 0xd23c3c, hair: 0x8d8d8d };
 const TEACHER_SCALE = 1.12;
 const EYE_SMOOTHING = 12;
 const MAX_PROJECTILES = 16;
@@ -27,7 +26,7 @@ export class SceneRenderer {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 40);
   private readonly room: Room;
-  private readonly teacher = new Figure(TEACHER_LOOK);
+  private readonly teacher: Figure;
   private readonly students = new Map<string, Figure>();
   private readonly projectiles = instances(
     new THREE.SphereGeometry(0.05, 8, 6),
@@ -60,19 +59,28 @@ export class SceneRenderer {
     }),
   );
   private readonly cctv = new THREE.PerspectiveCamera(70, CCTV.width / CCTV.height, 0.1, 40);
+  private readonly sun = new THREE.DirectionalLight(0xffe2b0, 2.6);
   private readonly map: GameMap;
+  private readonly assets: FigureAssets;
   private eyeHeight: number | null = null;
 
-  constructor(canvas: HTMLCanvasElement, map: GameMap) {
+  constructor(canvas: HTMLCanvasElement, map: GameMap, assets: FigureAssets) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // 监控小窗与主画面共用同一帧的阴影
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.info.autoReset = false;
     this.map = map;
+    this.assets = assets;
+    this.teacher = new Figure(assets.geometry, assets.teacher);
     this.camera.rotation.order = 'YXZ';
     this.cctv.rotation.x = CCTV.pitch;
     this.room = buildRoom(map);
     this.teacher.root.scale.setScalar(TEACHER_SCALE);
-    const sun = new THREE.DirectionalLight(0xfff3d6, 1.6);
-    sun.position.set(8, 10, 4);
+    setUpSun(this.sun);
     this.scene.add(
       this.room.root,
       this.teacher.root,
@@ -80,8 +88,9 @@ export class SceneRenderer {
       this.smokes,
       this.pings,
       this.beacon,
-      sun,
-      new THREE.HemisphereLight(0xffffff, 0xb8a888, 1.9),
+      this.sun,
+      this.sun.target,
+      new THREE.HemisphereLight(0xeaf4ff, 0xb08a5a, 1.7),
     );
   }
 
@@ -89,6 +98,12 @@ export class SceneRenderer {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
+  }
+
+  setQuality(quality: Settings['quality']): void {
+    const high = quality === 'high';
+    this.sun.castShadow = high;
+    this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, 2) : 1);
   }
 
   /** alpha 为当前时刻在 prev 与 next 两步之间的位置。 */
@@ -100,18 +115,21 @@ export class SceneRenderer {
     timeSec: number,
     dt: number,
   ): void {
+    this.renderer.info.reset();
+    this.renderer.shadowMap.needsUpdate = true;
     this.room.update(next);
     const { teacher: t } = next;
     place(this.teacher.root, prev.teacher, t, alpha);
-    this.teacher.setPose(
+    this.teacher.animate(
       t.stunned ? 'stunned' : 'standing',
       t.motion === 'write' ? 'board' : 'none',
       timeSec,
+      dt,
     );
     next.students.forEach((s, i) => {
       const figure = this.figureFor(s);
       place(figure.root, prev.students[i] ?? s, s, alpha);
-      figure.setPose(s.pose.body, s.pose.action, timeSec);
+      figure.animate(s.pose.body, s.pose.action, timeSec, dt);
       figure.setExtras(s.marked, s.prop);
       if (s.id === next.self.id || s.hidden) figure.root.visible = false;
     });
@@ -142,18 +160,21 @@ export class SceneRenderer {
     }
     this.beacon.geometry.dispose();
     this.beacon.material.dispose();
+    this.sun.dispose();
+    // 素材各局共用，这里只释放本渲染器的显存副本
+    const { geometry, teacher, students } = this.assets;
+    for (const shared of [geometry, teacher, ...students]) shared.dispose();
     this.renderer.dispose();
   }
 
   private figureFor({ id }: FigureView): Figure {
     const existing = this.students.get(id);
     if (existing) return existing;
-    const n = this.students.size;
-    const figure = new Figure({
-      shirt: SHIRTS[n % SHIRTS.length] ?? 0xffffff,
-      front: 0xf4f1e4,
-      hair: HAIRS[n % HAIRS.length] ?? 0,
-    });
+    const { geometry, students: looks } = this.assets;
+    // 步长与造型数互质，让相邻的人长得不一样
+    const look = looks[(this.students.size * 5) % looks.length];
+    if (!look) throw new Error('No student textures');
+    const figure = new Figure(geometry, look);
     this.students.set(id, figure);
     this.scene.add(figure.root);
     return figure;
@@ -203,6 +224,19 @@ export class SceneRenderer {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
+}
+
+function setUpSun(sun: THREE.DirectionalLight): void {
+  sun.position.set(10, 9, 9);
+  sun.target.position.set(4, 0, 5);
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0008;
+  sun.shadow.normalBias = 0.03;
+  const { camera } = sun.shadow;
+  camera.left = camera.bottom = -10;
+  camera.right = camera.top = 10;
+  camera.near = 1;
+  camera.far = 30;
 }
 
 function instances<M extends THREE.Material>(

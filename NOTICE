@@ -27,3 +27,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Kenney – Blocky Characters 2.0
+https://opengameart.org/content/blocky-characters （作者网站 https://kenney.nl）
+许可：CC0 1.0，http://creativecommons.org/publicdomain/zero/1.0/
+src/render/assets/ 下的模型与贴图由它生成：去掉动画，并改动了衣服颜色（见 tools/assets/build.ts）。

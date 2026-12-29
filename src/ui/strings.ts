@@ -14,9 +14,19 @@ export const strings = {
   brand: '最差一届',
   tagline: '老师一转身就开干，老师一回头就装乖',
   about: '关于',
+  loading: '正在准备教室…',
+  settings: '设置',
+  volume: '音量',
+  sensitivity: '鼠标灵敏度',
+  lowQuality: '低画质（卡顿时开启）',
+  captions: '声音字幕（听不见或静音时开启）',
+  tips: '新手提示',
+  tip: '提示',
   back: '返回',
   creditPrefix: '玩法与数值参考自开源项目 ',
   creditSuffix: '（MIT 许可），代码重新实现。',
+  artPrefix: '人物模型 ',
+  artSuffix: '（CC0）。',
   noWebgl: '你的浏览器不支持 WebGL2，无法运行游戏。请更新浏览器或开启硬件加速。',
   crashed: '游戏出错了',
   reload: '重新加载',
@@ -66,6 +76,11 @@ export const strings = {
 export const REFERENCE_PROJECT = {
   name: 'charlesnty612/worst-class-ever',
   url: 'https://github.com/charlesnty612/worst-class-ever',
+} as const;
+
+export const ART_SOURCE = {
+  name: 'Kenney – Blocky Characters',
+  url: 'https://opengameart.org/content/blocky-characters',
 } as const;
 
 export const DIFFICULTIES = [

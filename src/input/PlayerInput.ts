@@ -1,7 +1,7 @@
 import { Held, Pressed, type Command } from '../core/command.ts';
 import { clamp } from '../core/vec.ts';
 
-const SENSITIVITY = 0.0022;
+const RADIANS_PER_PIXEL = 0.0022;
 const MAX_PITCH = 1.35;
 
 interface Buttons {
@@ -51,6 +51,7 @@ const BINDINGS: Record<'prankster' | 'teacher', Bindings> = {
 export class PlayerInput {
   yaw = 0;
   pitch = 0;
+  sensitivity = 1;
   private readonly keys = new Set<string>();
   private pressed = 0;
   private readonly buttons = new Set<Buttons>();
@@ -105,9 +106,7 @@ export class PlayerInput {
     document.addEventListener(
       'mousemove',
       (e) => {
-        if (!this.isLocked()) return;
-        this.yaw -= e.movementX * SENSITIVITY;
-        this.pitch = clamp(this.pitch - e.movementY * SENSITIVITY, -MAX_PITCH, MAX_PITCH);
+        this.turn(e);
       },
       { signal },
     );
@@ -159,6 +158,13 @@ export class PlayerInput {
   dispose(): void {
     this.abort.abort();
     if (this.isLocked()) document.exitPointerLock();
+  }
+
+  private turn({ movementX, movementY }: MouseEvent): void {
+    if (!this.isLocked()) return;
+    const rate = RADIANS_PER_PIXEL * this.sensitivity;
+    this.yaw -= movementX * rate;
+    this.pitch = clamp(this.pitch - movementY * rate, -MAX_PITCH, MAX_PITCH);
   }
 
   private isLocked(): boolean {

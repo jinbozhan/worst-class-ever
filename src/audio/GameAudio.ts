@@ -68,6 +68,7 @@ const SOUNDS: Partial<Record<CueKind, Tone[]>> = {
 /** 合成音效。写字声与脚步声带方位：它们是判断老师动向的主要线索。 */
 export class GameAudio {
   private readonly ctx = new AudioContext();
+  private readonly master: GainNode;
   private readonly noise: AudioBuffer;
   private walked = 0;
   private untilStroke = 0;
@@ -75,9 +76,15 @@ export class GameAudio {
   private beat = 0;
 
   constructor() {
+    this.master = this.ctx.createGain();
+    this.master.connect(this.ctx.destination);
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate * NOISE_SEC, this.ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  setVolume(volume: number): void {
+    this.master.gain.value = volume;
   }
 
   setPaused(paused: boolean): void {
@@ -120,7 +127,7 @@ export class GameAudio {
   }
 
   private play(tones: readonly Tone[], pos: Vec3 | null): void {
-    const out = pos ? this.pannerAt(pos) : this.ctx.destination;
+    const out = pos ? this.pannerAt(pos) : this.master;
     for (const tone of tones) this.playTone(tone, out);
   }
 
@@ -159,7 +166,7 @@ export class GameAudio {
       positionY: pos.y + 1,
       positionZ: pos.z,
     });
-    panner.connect(this.ctx.destination);
+    panner.connect(this.master);
     return panner;
   }
 

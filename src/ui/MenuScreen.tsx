@@ -1,13 +1,17 @@
 import { useState } from 'react';
+import type { Settings } from '../core/settings.ts';
 import type { Side } from '../view/project.ts';
+import { SettingsPanel } from './SettingsPanel.tsx';
 import { DIFFICULTIES, SIDES, strings, TEACHER_HELP, type DifficultyId } from './strings.ts';
 
 interface Props {
+  settings: Settings;
+  onSettings: (settings: Settings) => void;
   onStart: (side: Side, difficulty: DifficultyId) => void;
   onAbout: () => void;
 }
 
-export function MenuScreen({ onStart, onAbout }: Props) {
+export function MenuScreen({ settings, onSettings, onStart, onAbout }: Props) {
   const [side, setSide] = useState<Side>('prankster');
   const [difficulty, setDifficulty] = useState<DifficultyId>('homeroom');
   return (
@@ -38,6 +42,7 @@ export function MenuScreen({ onStart, onAbout }: Props) {
           <li key={line}>{line}</li>
         ))}
       </ul>
+      <SettingsPanel settings={settings} onChange={onSettings} />
       <button type="button" onClick={onAbout}>
         {strings.about}
       </button>

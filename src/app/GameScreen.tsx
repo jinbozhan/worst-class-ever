@@ -1,67 +1,50 @@
-import { useEffect, useRef, useState } from 'react';
+import { use, useEffect, useRef } from 'react';
+import type { Settings } from '../core/settings.ts';
 import type { MatchConfig } from '../match/match.ts';
+import { loadFigureAssets } from '../render/figureAssets.ts';
 import { Hud } from '../ui/Hud.tsx';
 import { PauseMenu } from '../ui/PauseMenu.tsx';
 import { ResultScreen } from '../ui/ResultScreen.tsx';
-import { noticeFor } from '../ui/strings.ts';
-import type { HudView, ResultView } from '../view/project.ts';
-import { GameSession } from './GameSession.ts';
-
-const NOTICE_MS = 2200;
+import { tipText } from '../ui/tips.ts';
+import { useSession } from './useSession.ts';
 
 interface Props {
   config: MatchConfig;
+  settings: Settings;
+  onSettings: (settings: Settings) => void;
   onRestart: (sameSeed: boolean) => void;
   onQuit: () => void;
 }
 
-export default function GameScreen({ config, onRestart, onQuit }: Props) {
+export default function GameScreen({ config, settings, onSettings, onRestart, onQuit }: Props) {
+  const assets = use(loadFigureAssets());
   const canvas = useRef<HTMLCanvasElement>(null);
-  const session = useRef<GameSession | null>(null);
-  const [hud, setHud] = useState<HudView | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [result, setResult] = useState<ResultView | null>(null);
+  const game = useSession(canvas, config, assets, settings);
+  const { side, hud, result } = game;
 
+  const wantsTips = settings.tips[side];
+  const tip = wantsTips ? tipText(side, game.tip) : null;
+  const learned = wantsTips && tip === null;
   useEffect(() => {
-    if (!canvas.current) return;
-    const current = new GameSession(canvas.current, config, {
-      onHud: setHud,
-      onCue: (cue) => {
-        const text = noticeFor(cue, config.side ?? 'prankster');
-        if (text) setNotice(text);
-      },
-      onPause: () => {
-        setPaused(true);
-      },
-      onEnd: setResult,
-    });
-    session.current = current;
-    return () => {
-      current.dispose();
-    };
-  }, [config]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => {
-      setNotice(null);
-    }, NOTICE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [notice]);
+    if (learned) onSettings({ ...settings, tips: { ...settings.tips, [side]: false } });
+  }, [learned, onSettings, settings, side]);
 
   return (
     <div className="game">
       <canvas ref={canvas} />
-      {hud && !result && <Hud hud={hud} notice={notice} />}
-      {paused && !result && (
+      {hud && !result && (
+        <Hud
+          hud={hud}
+          notice={game.notice}
+          tip={tip}
+          captions={settings.captions ? game.captions : []}
+        />
+      )}
+      {game.paused && !result && (
         <PauseMenu
-          onResume={() => {
-            setPaused(false);
-            session.current?.resume();
-          }}
+          settings={settings}
+          onSettings={onSettings}
+          onResume={game.resume}
           onQuit={onQuit}
         />
       )}

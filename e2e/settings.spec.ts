@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ viewport: { width: 640, height: 360 } });
+
+test('设置在刷新后保留，暂停时也能改；声音字幕会显示', async ({ page }) => {
+  await page.goto('/?seed=5&duration=60');
+  await page.getByRole('checkbox', { name: /声音字幕/ }).check();
+  await page.getByRole('checkbox', { name: /低画质/ }).check();
+  await page.getByRole('slider', { name: '音量' }).fill('0.3');
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: /声音字幕/ })).toBeChecked();
+  await expect(page.getByRole('slider', { name: '音量' })).toHaveValue('0.3');
+
+  await page.getByRole('button', { name: '开始上课' }).click();
+  await expect(page.getByText(/提示：趁老师背对你/)).toBeVisible();
+  await expect(page.getByText(/脚步声|写字声|嚼东西/).first()).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.getByRole('checkbox', { name: '新手提示' }).uncheck();
+  await page.getByRole('button', { name: '继续' }).click();
+  await expect(page.getByText(/提示：/)).toBeHidden();
+});
+
+test('老师转身面向黑板，按住 F 写板书', async ({ page }) => {
+  // 半圈约需 480 像素，窗口要够宽
+  await page.setViewportSize({ width: 1100, height: 360 });
+  await page.addInitScript(() => {
+    const settings = { quality: 'low', sensitivity: 3 };
+    localStorage.setItem('worst-class-ever.settings', JSON.stringify(settings));
+  });
+  await page.goto('/?seed=5&duration=60');
+  await page.getByRole('radio', { name: '老师', exact: true }).check();
+  await page.getByRole('button', { name: '开始上课' }).click();
+  await expect(page.getByTestId('radar')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement !== null)).toBe(true);
+  await page.keyboard.down('KeyF');
+  const writing = page.getByRole('meter', { name: /写板书/ });
+  // 从画面中间一直向左转，直到面向黑板
+  let x = 550;
+  await expect
+    .poll(
+      async () => {
+        x -= 40;
+        await page.mouse.move(x, 180);
+        return writing.isVisible();
+      },
+      { intervals: [150] },
+    )
+    .toBe(true);
+});
+
+test('画面上下文丢失时给出提示，而不是卡住', async ({ page }) => {
+  await page.goto('/?seed=5&duration=60');
+  await page.getByRole('button', { name: '开始上课' }).click();
+  await expect(page.getByTestId('time')).toBeVisible();
+  await page.evaluate(() => {
+    document.querySelector('canvas')?.dispatchEvent(new Event('webglcontextlost'));
+  });
+  await expect(page.getByRole('alert')).toContainText('游戏出错了');
+});

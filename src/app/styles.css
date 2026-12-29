@@ -227,3 +227,45 @@ button {
   bottom: 12rem;
   margin: 0;
 }
+
+.guide {
+  position: absolute;
+  top: 7.5rem;
+  left: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  max-width: 20rem;
+  pointer-events: none;
+}
+
+.guide p {
+  margin: 0;
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.3rem;
+  background: #10201ab8;
+}
+
+.guide .tip {
+  border-left: 4px solid #f2cc8f;
+}
+
+.settings {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid #f4f1e466;
+  border-radius: 0.4rem;
+  text-align: left;
+}
+
+.settings label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.settings output {
+  min-width: 3rem;
+  font-variant-numeric: tabular-nums;
+}
