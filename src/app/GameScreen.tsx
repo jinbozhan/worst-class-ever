@@ -1,7 +1,6 @@
-import { use, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Settings } from '../core/settings.ts';
 import type { MatchConfig } from '../match/match.ts';
-import { loadFigureAssets } from '../render/figureAssets.ts';
 import { Hud } from '../ui/Hud.tsx';
 import { PauseMenu } from '../ui/PauseMenu.tsx';
 import { ResultScreen } from '../ui/ResultScreen.tsx';
@@ -20,9 +19,8 @@ interface Props {
 }
 
 export default function GameScreen({ config, settings, onSettings, onRestart, onQuit }: Props) {
-  const assets = use(loadFigureAssets());
   const canvas = useRef<HTMLCanvasElement>(null);
-  const game = useSession(canvas, config, assets, settings);
+  const game = useSession(canvas, config, settings);
   const { side, hud, result } = game;
 
   const touch = isTouch();

@@ -3,7 +3,7 @@ import type { Settings } from '../core/settings.ts';
 import { angleDelta, type Vec3 } from '../core/vec.ts';
 import { TEACHER, type FigureView, type GameMap, type WorldView } from '../view/project.ts';
 import { Figure } from './Figure.ts';
-import type { FigureAssets } from './figureAssets.ts';
+import { lookFor, TEACHER_LOOK } from './looks.ts';
 import { buildRoom, type Room } from './room.ts';
 
 const TEACHER_SCALE = 1.12;
@@ -34,7 +34,7 @@ export class SceneRenderer {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(72, 1, 0.05, 40);
   private readonly room: Room;
-  private readonly teacher: Figure;
+  private readonly teacher = new Figure(TEACHER_LOOK);
   private readonly students = new Map<string, Figure>();
   private readonly projectiles = instances(
     new THREE.SphereGeometry(0.05, 8, 6),
@@ -69,10 +69,9 @@ export class SceneRenderer {
   private readonly cctv = new THREE.PerspectiveCamera(70, CCTV.aspect, 0.1, 40);
   private readonly sun = new THREE.DirectionalLight(0xffe2b0, 2.6);
   private readonly map: GameMap;
-  private readonly assets: FigureAssets;
   private eyeHeight: number | null = null;
 
-  constructor(canvas: HTMLCanvasElement, map: GameMap, assets: FigureAssets) {
+  constructor(canvas: HTMLCanvasElement, map: GameMap) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
@@ -82,8 +81,6 @@ export class SceneRenderer {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false;
     this.map = map;
-    this.assets = assets;
-    this.teacher = new Figure(assets.geometry, assets.teacher);
     this.camera.rotation.order = 'YXZ';
     this.cctv.rotation.x = CCTV.pitch;
     this.room = buildRoom(map);
@@ -169,20 +166,13 @@ export class SceneRenderer {
     this.beacon.geometry.dispose();
     this.beacon.material.dispose();
     this.sun.dispose();
-    // 素材各局共用，这里只释放本渲染器的显存副本
-    const { geometry, teacher, students } = this.assets;
-    for (const shared of [geometry, teacher, ...students]) shared.dispose();
     this.renderer.dispose();
   }
 
   private figureFor({ id }: FigureView): Figure {
     const existing = this.students.get(id);
     if (existing) return existing;
-    const { geometry, students: looks } = this.assets;
-    // 步长与造型数互质，让相邻的人长得不一样
-    const look = looks[(this.students.size * 5) % looks.length];
-    if (!look) throw new Error('No student textures');
-    const figure = new Figure(geometry, look);
+    const figure = new Figure(lookFor(this.students.size));
     this.students.set(id, figure);
     this.scene.add(figure.root);
     return figure;

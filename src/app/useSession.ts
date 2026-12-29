@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Settings } from '../core/settings.ts';
 import type { MatchConfig } from '../match/match.ts';
-import type { FigureAssets } from '../render/figureAssets.ts';
 import { noticeFor } from '../ui/strings.ts';
 import type { TouchPad } from '../ui/TouchControls.tsx';
 import { advanceTip } from '../ui/tips.ts';
@@ -15,7 +14,6 @@ const NOTICE_MS = 2200;
 export function useSession(
   canvas: RefObject<HTMLCanvasElement | null>,
   config: MatchConfig,
-  assets: FigureAssets,
   settings: Settings,
 ) {
   const side = config.side ?? 'prankster';
@@ -33,7 +31,7 @@ export function useSession(
   useEffect(() => {
     if (!canvas.current) return;
     let start: HudView | null = null;
-    const current = new GameSession(canvas.current, config, assets, {
+    const current = new GameSession(canvas.current, config, {
       onHud: (next, heard) => {
         const first = (start ??= next);
         setHud(next);
@@ -54,7 +52,7 @@ export function useSession(
     return () => {
       current.dispose();
     };
-  }, [canvas, config, assets, side, setNotice]);
+  }, [canvas, config, side, setNotice]);
 
   useEffect(() => {
     session.current?.applySettings(settings);

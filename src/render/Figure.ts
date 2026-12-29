@@ -1,38 +1,29 @@
 import * as THREE from 'three';
 import type { Pose } from '../core/observation.ts';
 import type { FigureView } from '../view/project.ts';
-import { PARTS } from './figureAssets.ts';
 import { jointsFor, type FigureAction, type Joints } from './joints.ts';
+import type { Look } from './looks.ts';
+import { HAND_AT, JOINT_AT, PARTS, personGeometry, type Part } from './person.ts';
+import type { Triple } from './shapes.ts';
 
-/** 模型单位 → 米 */
-const SCALE = 0.593;
 const SMOOTHING = 14;
 const STRIDE_RATE = 4.5;
 const FULL_SWING_SPEED = 1.6;
-const SWING = 0.65;
+const SWING = 0.6;
 const STARS = 3;
 /** 一次移动超过这么远视为换位置，不播放走路动作 */
 const TELEPORT = 1;
 
-type Part = (typeof PARTS)[number];
 type Prop = NonNullable<FigureView['prop']>;
 
-const PART_AT: Record<Part, [number, number, number]> = {
-  torso: [0, -0.3, 0],
-  head: [0, 1.2, 0],
-  'arm-left': [0.4, 1.1, -0.1],
-  'arm-right': [-0.4, 1.1, -0.1],
-  'leg-left': [0.2, 0, 0],
-  'leg-right': [-0.2, 0, 0],
-};
-const PROPS: Record<Prop, { size: [number, number, number]; color: number }> = {
-  cup: { size: [0.2, 0.28, 0.2], color: 0xffffff },
-  snack: { size: [0.3, 0.16, 0.2], color: 0xff8c1a },
-  note: { size: [0.24, 0.03, 0.18], color: 0xfdf6d8 },
-  phone: { size: [0.18, 0.05, 0.32], color: 0x8fd3ff },
+const PROPS: Record<Prop, { size: Triple; color: number }> = {
+  cup: { size: [0.1, 0.15, 0.1], color: 0xffffff },
+  snack: { size: [0.17, 0.1, 0.12], color: 0xff8c1a },
+  note: { size: [0.14, 0.02, 0.11], color: 0xfdf6d8 },
+  phone: { size: [0.1, 0.03, 0.18], color: 0x8fd3ff },
 };
 
-/** 方块人：一个蒙皮网格，姿态由程序摆放并平滑过渡。局部坐标中 -z 为正面。 */
+/** 圆润小人：一个蒙皮网格，姿态由程序摆放并平滑过渡。局部坐标中 -z 为正面。 */
 export class Figure {
   readonly root = new THREE.Group();
   private readonly tilt = new THREE.Group();
@@ -47,48 +38,29 @@ export class Figure {
   private stride = 0;
   private swing = 0;
 
-  constructor(geometry: THREE.BufferGeometry, map: THREE.Texture) {
-    const bone = (part: Part) => {
-      const b = new THREE.Bone();
-      b.position.set(...PART_AT[part]);
-      return b;
-    };
-    this.bones = {
-      torso: bone('torso'),
-      head: bone('head'),
-      'arm-left': bone('arm-left'),
-      'arm-right': bone('arm-right'),
-      'leg-left': bone('leg-left'),
-      'leg-right': bone('leg-right'),
-    };
-    const { torso, head, ...rest } = this.bones;
-    torso.add(head, rest['arm-left'], rest['arm-right']);
-    this.hips.add(torso, rest['leg-left'], rest['leg-right']);
+  constructor(look: Look) {
+    this.bones = buildSkeleton(this.hips);
     // 模型正面朝 +z
-    const model = new THREE.Group();
-    model.scale.setScalar(SCALE);
-    model.rotation.y = Math.PI;
-    model.add(this.hips);
-    this.tilt.add(model);
-    this.root.add(this.tilt, this.skin(geometry, map));
+    this.hips.rotation.y = Math.PI;
+    this.tilt.add(this.hips);
+    this.root.add(this.tilt, this.skin(look));
 
-    this.marker = this.box([0.2, 0.2, 0.2], 0x39d98a, [0, 0.95, 0]);
-    this.stars.position.y = 0.85;
+    this.marker = this.box([0.1, 0.1, 0.1], 0x39d98a, [0, 0.52, 0]);
+    this.stars.position.y = 0.48;
     for (let i = 0; i < STARS; i++) {
       const a = (i / STARS) * Math.PI * 2;
-      this.stars.add(
-        this.box([0.13, 0.13, 0.13], 0xffe14d, [Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5]),
-      );
+      const at: Triple = [Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25];
+      this.stars.add(this.box([0.07, 0.07, 0.07], 0xffe14d, at));
     }
-    head.add(this.marker, this.stars);
-    const held = (p: Prop) => this.box(PROPS[p].size, PROPS[p].color, [-0.2, -1.05, 0]);
+    this.bones.head.add(this.marker, this.stars);
+    const held = (p: Prop) => this.box(PROPS[p].size, PROPS[p].color, HAND_AT);
     this.props = {
       cup: held('cup'),
       snack: held('snack'),
       note: held('note'),
       phone: held('phone'),
     };
-    this.bones['arm-right'].add(...Object.values(this.props));
+    this.bones.rightForearm.add(...Object.values(this.props));
     this.setExtras(false, null);
   }
 
@@ -130,21 +102,27 @@ export class Figure {
   private apply(j: Joints, action: FigureAction, timeSec: number): void {
     const { tilt, hips, bones } = this;
     const step = Math.sin(this.stride) * this.swing;
+    const lift = Math.cos(this.stride) * this.swing;
     const busy = action === 'handToMouth' || action === 'board' || action === 'write';
     const wave = busy ? Math.sin(timeSec * 14) * 0.09 : 0;
     tilt.rotation.set(j.pitch, 0, j.roll);
     tilt.position.set(0, j.lift, j.shift);
-    hips.position.y = j.hip / SCALE;
+    hips.position.y = j.hip;
     bones.head.rotation.x = j.head;
-    bones['arm-left'].rotation.x = j.leftArm - step;
-    bones['arm-right'].rotation.set(j.rightArm + wave + step, 0, j.rightArmIn);
-    bones['leg-left'].rotation.x = j.legs + step;
-    bones['leg-right'].rotation.x = j.legs - step;
-    bones['leg-left'].scale.y = bones['leg-right'].scale.y = j.legLength;
+    bones.leftArm.rotation.x = j.leftArm - step;
+    bones.rightArm.rotation.x = j.rightArm + step;
+    bones.leftForearm.rotation.x = j.leftElbow;
+    bones.rightForearm.rotation.set(j.rightElbow + wave, 0, j.rightElbowIn);
+    bones.leftThigh.rotation.x = j.thighs + step;
+    bones.rightThigh.rotation.x = j.thighs - step;
+    // 向前迈的那条腿屈膝
+    bones.leftShin.rotation.x = j.knees + Math.max(0, -lift);
+    bones.rightShin.rotation.x = j.knees + Math.max(0, lift);
   }
 
-  private skin(geometry: THREE.BufferGeometry, map: THREE.Texture): THREE.SkinnedMesh {
-    const material = new THREE.MeshLambertMaterial({ map });
+  private skin(look: Look): THREE.SkinnedMesh {
+    const geometry = personGeometry(look);
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     const mesh = new THREE.SkinnedMesh(geometry, material);
     // 各部件的顶点本就在自己骨骼的坐标系里，绑定矩阵为单位阵
     const skeleton = new THREE.Skeleton(
@@ -154,11 +132,11 @@ export class Figure {
     mesh.bind(skeleton, new THREE.Matrix4());
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);
     mesh.castShadow = mesh.receiveShadow = true;
-    this.disposables.push(material, skeleton);
+    this.disposables.push(geometry, material, skeleton);
     return mesh;
   }
 
-  private box(size: [number, number, number], color: number, at: [number, number, number]) {
+  private box(size: Triple, color: number, at: Triple) {
     const geometry = new THREE.BoxGeometry(...size);
     const material = new THREE.MeshLambertMaterial({ color });
     this.disposables.push(geometry, material);
@@ -166,4 +144,30 @@ export class Figure {
     mesh.position.set(...at);
     return mesh;
   }
+}
+
+function buildSkeleton(hips: THREE.Object3D): Record<Part, THREE.Bone> {
+  const bone = (part: Part, parent: THREE.Object3D) => {
+    const b = new THREE.Bone();
+    b.position.set(...JOINT_AT[part]);
+    parent.add(b);
+    return b;
+  };
+  const torso = bone('torso', hips);
+  const leftArm = bone('leftArm', torso);
+  const rightArm = bone('rightArm', torso);
+  const leftThigh = bone('leftThigh', hips);
+  const rightThigh = bone('rightThigh', hips);
+  return {
+    torso,
+    head: bone('head', torso),
+    leftArm,
+    rightArm,
+    leftForearm: bone('leftForearm', leftArm),
+    rightForearm: bone('rightForearm', rightArm),
+    leftThigh,
+    rightThigh,
+    leftShin: bone('leftShin', leftThigh),
+    rightShin: bone('rightShin', rightThigh),
+  };
 }

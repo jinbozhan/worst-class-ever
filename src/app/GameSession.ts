@@ -2,7 +2,6 @@ import type { Settings } from '../core/settings.ts';
 import { GameAudio } from '../audio/GameAudio.ts';
 import { PlayerInput } from '../input/PlayerInput.ts';
 import { Match, type MatchConfig } from '../match/match.ts';
-import type { FigureAssets } from '../render/figureAssets.ts';
 import { SceneRenderer } from '../render/SceneRenderer.ts';
 import { STEP_SEC } from '../sim/rules.ts';
 import { Captions, type Caption } from '../view/captions.ts';
@@ -55,16 +54,11 @@ export class GameSession {
     this.fail(new Error('WebGL context lost'));
   };
 
-  constructor(
-    canvas: HTMLCanvasElement,
-    config: MatchConfig,
-    assets: FigureAssets,
-    events: SessionEvents,
-  ) {
+  constructor(canvas: HTMLCanvasElement, config: MatchConfig, events: SessionEvents) {
     this.canvas = canvas;
     this.events = events;
     this.match = new Match(config);
-    this.renderer = new SceneRenderer(canvas, this.match.map, assets);
+    this.renderer = new SceneRenderer(canvas, this.match.map);
     this.input = new PlayerInput(canvas, config.side ?? 'prankster', () => {
       this.pause();
     });

@@ -42,8 +42,6 @@ export const strings = {
   back: '返回',
   creditPrefix: '玩法与数值参考自开源项目 ',
   creditSuffix: '（MIT 许可），代码重新实现。',
-  artPrefix: '人物模型 ',
-  artSuffix: '（CC0）。',
   noWebgl: '你的浏览器不支持 WebGL2，无法运行游戏。请更新浏览器或开启硬件加速。',
   crashed: '游戏出错了',
   reload: '重新加载',
@@ -85,11 +83,6 @@ export const strings = {
 export const REFERENCE_PROJECT = {
   name: 'charlesnty612/worst-class-ever',
   url: 'https://github.com/charlesnty612/worst-class-ever',
-} as const;
-
-export const ART_SOURCE = {
-  name: 'Kenney – Blocky Characters',
-  url: 'https://opengameart.org/content/blocky-characters',
 } as const;
 
 export const DIFFICULTIES = [

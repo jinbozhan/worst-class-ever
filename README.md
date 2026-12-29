@@ -75,4 +75,4 @@ src/view    按阵营提供可见信息          src/app     组装与启动
 
 ## 致谢
 
-玩法与数值参考自 [charlesnty612/worst-class-ever](https://github.com/charlesnty612/worst-class-ever)（MIT），代码重新实现。人物模型来自 [Kenney – Blocky Characters](https://opengameart.org/content/blocky-characters)（CC0）。许可全文见 [NOTICE](NOTICE)。
+玩法与数值参考自 [charlesnty612/worst-class-ever](https://github.com/charlesnty612/worst-class-ever)（MIT），代码重新实现。人物、教室和声音全部由代码生成，不含外部素材。许可全文见 [NOTICE](NOTICE)。

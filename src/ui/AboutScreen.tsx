@@ -1,4 +1,4 @@
-import { ART_SOURCE, REFERENCE_PROJECT, strings } from './strings.ts';
+import { REFERENCE_PROJECT, strings } from './strings.ts';
 
 export function AboutScreen({ onBack }: { onBack: () => void }) {
   return (
@@ -10,13 +10,6 @@ export function AboutScreen({ onBack }: { onBack: () => void }) {
           {REFERENCE_PROJECT.name}
         </a>
         {strings.creditSuffix}
-      </p>
-      <p>
-        {strings.artPrefix}
-        <a href={ART_SOURCE.url} target="_blank" rel="noreferrer">
-          {ART_SOURCE.name}
-        </a>
-        {strings.artSuffix}
       </p>
       <button type="button" onClick={onBack}>
         {strings.back}
