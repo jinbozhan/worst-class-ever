@@ -1,0 +1,6 @@
+{"file": ".trellis/tasks/12-29-worst-class-rebuild/research/reference-analysis.md", "reason": "参考项目的结构、缺陷编号与证据"}
+{"file": ".trellis/tasks/12-29-worst-class-rebuild/research/rules-baseline.md", "reason": "地图与玩法初始数值"}
+{"file": ".trellis/tasks/12-29-worst-class-rebuild/research/toolchain.md", "reason": "版本约束"}
+{"file": ".trellis/spec/game/architecture.md", "reason": "项目规范"}
+{"file": ".trellis/spec/game/coding.md", "reason": "项目规范"}
+{"file": ".trellis/spec/game/testing.md", "reason": "项目规范"}
