@@ -2,9 +2,9 @@ import { idleCommand, type Command } from '../core/command.ts';
 import type { Vec3 } from '../core/vec.ts';
 import type { GameMap } from './map/classroom.ts';
 import type { Rules } from './rules.ts';
-import type { GameState, Outcome, Student, StudentStatus, TaskId, ThrownItem } from './state.ts';
+import type { GameState, Outcome, Student, StudentStatus, TaskId } from './state.ts';
 
-export type SoundTag = TaskId | 'escape' | 'plane' | 'cough' | 'door' | 'yelp';
+export type SoundTag = TaskId | 'door';
 
 export type SimEvent =
   | { type: 'sound'; tag: SoundTag; pos: Vec3; loudness: number; radius: number }
@@ -16,19 +16,9 @@ export type SimEvent =
   | { type: 'arrested'; student: string }
   | { type: 'misjudged'; student: string }
   | { type: 'detained'; student: string }
-  | { type: 'escaped'; student: string }
   | { type: 'rescued'; student: string }
-  | { type: 'itemThrown'; student: string; item: ThrownItem; pos: Vec3 }
-  | { type: 'smoked'; pos: Vec3 }
-  | { type: 'sprayed'; student: string; pos: Vec3 }
-  | { type: 'darted'; pos: Vec3 }
-  | { type: 'flashed'; pos: Vec3 }
-  | { type: 'expelled'; student: string }
   | { type: 'writingStopped' }
-  | { type: 'eraserLanded'; pos: Vec3 }
-  | { type: 'rollCalled'; seats: number[] }
   | { type: 'dutyMissed' }
-  | { type: 'radarOn' }
   | { type: 'ended'; outcome: Outcome };
 
 export interface StepContext {
@@ -49,30 +39,21 @@ export function interrupt(s: Student): void {
   s.task.active = false;
   s.noting = false;
   s.peeking = false;
+  s.drawerOpen = false;
+  if (s.fidget.id) s.yaw = 0;
   s.fidget.id = null;
 }
 
-/** 能被粉笔、黑板擦打中的状态。 */
+/** 能被粉笔打中的状态。 */
 export function isHittable(
   status: StudentStatus,
-): status is Extract<StudentStatus, { kind: 'seated' | 'free' | 'called' }> {
-  return status.kind === 'seated' || status.kind === 'free' || status.kind === 'called';
+): status is Extract<StudentStatus, { kind: 'seated' | 'free' }> {
+  return status.kind === 'seated' || status.kind === 'free';
 }
 
 export function stun(ctx: StepContext, s: Student, sec: number): void {
   if (!isHittable(s.status)) return;
-  const resume = s.status.kind === 'called' ? s.status.resume : s.status;
-  s.status = { kind: 'stunned', left: sec, resume };
+  s.status = { kind: 'stunned', left: sec, resume: s.status };
   interrupt(s);
   ctx.events.push({ type: 'stunned', student: s.id });
-}
-
-export function expel(ctx: StepContext, s: Student): void {
-  s.status = { kind: 'expelled' };
-  interrupt(s);
-  ctx.events.push({ type: 'expelled', student: s.id });
-}
-
-export function addScore(state: GameState, delta: number): void {
-  state.score = Math.max(0, state.score + delta);
 }

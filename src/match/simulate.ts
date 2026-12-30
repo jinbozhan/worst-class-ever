@@ -15,6 +15,8 @@ export interface SimulationResult {
   match: Match;
   commands: Command[];
   events: SimEvent[];
+  /** 玩家每次罚站的秒数 */
+  waits: number[];
 }
 
 /** 用模拟玩家无界面跑完一局；扮演哪一方由策略决定。 */
@@ -30,12 +32,21 @@ export function simulate(
     : playStudent(match, policyName, rng);
   const commands: Command[] = [];
   const events: SimEvent[] = [];
+  const waits: number[] = [];
+  let waited = 0;
   while (!match.state.outcome) {
     const command = decide();
     commands.push(command);
     events.push(...match.step(command));
+    const self = match.state.students.find((s) => s.id === match.state.controlled);
+    if (self?.status.kind === 'detained') waited += STEP_SEC;
+    else if (waited > 0) {
+      waits.push(waited);
+      waited = 0;
+    }
   }
-  return { match, commands, events };
+  if (waited > 0) waits.push(waited);
+  return { match, commands, events, waits };
 }
 
 function playTeacher(match: Match, name: TeacherPolicyName, rng: RngState): () => Command {

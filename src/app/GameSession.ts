@@ -49,6 +49,7 @@ export class GameSession {
   private accumulator = 0;
   private sinceHud = 0;
   private paused = false;
+  private lookBefore = { yaw: 0, pitch: 0 };
 
   private readonly onContextLost = () => {
     this.fail(new Error('WebGL context lost'));
@@ -63,7 +64,7 @@ export class GameSession {
       this.pause();
     });
     this.prev = this.next = this.snapshot();
-    this.input.lookAlong(this.next.self.yaw);
+    this.input.yaw = this.next.self.yaw;
     this.observer = new ResizeObserver(() => {
       this.renderer.resize(canvas.clientWidth, canvas.clientHeight);
     });
@@ -156,7 +157,7 @@ export class GameSession {
     const events = this.match.step(this.input.take());
     this.prev = this.next;
     this.next = this.snapshot();
-    if (state.controlled !== self) this.input.lookAlong(this.next.self.yaw);
+    this.followDrawer();
     this.audio.update(this.prev, this.next, this.input.yaw, STEP_SEC);
     const cues = projectCues(events, self);
     this.captions.update(this.prev, this.next, cues, this.input.yaw, STEP_SEC);
@@ -169,6 +170,15 @@ export class GameSession {
     this.publishHud();
     this.events.onEnd(result);
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  /** 打开抽屉时低头去看，关上后抬头看回原处。 */
+  private followDrawer(): void {
+    const [before, now] = [this.prev.drawer, this.next.drawer];
+    if (!before && now) {
+      this.lookBefore = { yaw: this.input.yaw, pitch: this.input.pitch };
+      this.input.glideTo(now.look);
+    } else if (before && !now) this.input.glideTo(this.lookBefore);
   }
 
   private snapshot(): WorldView {

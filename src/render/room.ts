@@ -1,19 +1,16 @@
 import * as THREE from 'three';
 import type { Box } from '../core/geometry.ts';
 import type { GameMap, WorldView } from '../view/project.ts';
-import { blackboard, woodFloor } from './textures.ts';
+import { blackboard, doodle, woodFloor } from './textures.ts';
 
-const COLORS: Record<Box['kind'], number> = {
+const COLORS: Record<Exclude<Box['kind'], 'books'>, number> = {
   wall: 0xf0e8d4,
   deskTop: 0xd9a766,
   deskPanel: 0xb98950,
   deskLeg: 0x6d7278,
-  books: 0xffffff,
   furniture: 0x9c7350,
   door: 0x5f9bb5,
 };
-/** 书堆颜色避开橙色，以免与零食混淆 */
-const BOOKS = [0x4f7fb5, 0xb5524f, 0x5a9a6e, 0x7a62a8, 0x3f8f97];
 const FRAME = 0x9a6b3c;
 const BOARD = { x0: 2.9, x1: 7.4, y0: 1.05, y1: 2.4 };
 const WINDOWS_Z = [3, 5.8, 8.6];
@@ -23,7 +20,7 @@ type Extent = Pick<Box, 'min' | 'max'>;
 
 export interface Room {
   root: THREE.Group;
-  update: (view: Pick<WorldView, 'doorsOpen' | 'spots'>) => void;
+  update: (view: Pick<WorldView, 'doorsOpen' | 'graffiti' | 'confiscated'>) => void;
   dispose: () => void;
 }
 
@@ -45,12 +42,13 @@ class RoomBuilder {
     return mesh;
   }
 
-  plane(size: [number, number], at: Corner, turn: Corner, material: THREE.Material): void {
+  plane(size: [number, number], at: Corner, turn: Corner, material: THREE.Material): THREE.Mesh {
     const mesh = new THREE.Mesh(this.own(new THREE.PlaneGeometry(...size)), this.own(material));
     mesh.position.set(...at);
     mesh.rotation.set(...turn);
     mesh.receiveShadow = true;
     this.root.add(mesh);
+    return mesh;
   }
 
   own<T extends { dispose: () => void }>(resource: T): T {
@@ -66,16 +64,11 @@ class RoomBuilder {
 /** 由规则层的碰撞盒直接生成场景，保证看到的就是会挡住视线和身体的。 */
 export function buildRoom(map: GameMap): Room {
   const b = new RoomBuilder();
-  for (const kind of Object.keys(COLORS) as Box['kind'][]) {
+  for (const kind of Object.keys(COLORS) as (keyof typeof COLORS)[]) {
     const boxes = map.boxes.filter((x) => x.kind === kind);
     if (boxes.length === 0) continue;
     // 阳光从窗外照进来，墙不投影
-    const mesh = b.boxes(COLORS[kind], boxes, kind !== 'wall');
-    if (kind === 'books') {
-      boxes.forEach((_, i) => {
-        mesh.setColorAt(i, new THREE.Color(BOOKS[(i * 3) % BOOKS.length]));
-      });
-    }
+    b.boxes(COLORS[kind], boxes, kind !== 'wall');
   }
   const { podium } = map;
   b.boxes(0xa87c4f, [
@@ -142,22 +135,23 @@ function addWindows(b: RoomBuilder): void {
   );
 }
 
-/** 会随对局变化的部分：自动门和可拿走的物品。 */
+/** 会随对局变化的部分：自动门、没收的零食、黑板涂鸦。 */
 function buildMovables(map: GameMap, b: RoomBuilder): Room['update'] {
   const doors = map.doors.map((d) => b.boxes(COLORS.door, [d], false));
-  const item = (color: number, at: { x: number; y: number; z: number }, half: number) =>
-    b.boxes(color, [box([at.x - half, at.y, at.z - half], [at.x + half, at.y + 0.1, at.z + half])]);
-  const spots = {
-    lunch: item(0xff8c1a, map.spots.lunch, 0.14),
-    chalkBox: item(0xffffff, map.spots.chalkBox, 0.1),
-    pliers: item(0xc8402f, map.spots.pliers, 0.07),
-  };
+  const { x, y, z } = map.spots.confiscated;
+  const item = (color: number, dx: number, half: number, height: number) =>
+    b.boxes(color, [box([x + dx - half, y, z - half], [x + dx + half, y + height, z + half])]);
+  const loot = [item(0xffc21a, -0.18, 0.08, 0.2), item(0xd3202c, 0, 0.05, 0.14)];
+  loot.push(item(0xe39a45, 0.17, 0.08, 0.09));
+  const doodles = [2, 1.45].map((height, i) => {
+    const material = new THREE.MeshBasicMaterial({ map: b.own(doodle(i)), transparent: true });
+    return b.plane([0.5, 0.5], [map.spots.graffiti.x, height, 0.05], [0, 0, 0], material);
+  });
 
   return (view) => {
     doors.forEach((mesh, i) => (mesh.visible = !view.doorsOpen[i]));
-    spots.lunch.visible = view.spots.lunch;
-    spots.chalkBox.visible = view.spots.chalkBox;
-    spots.pliers.visible = view.spots.pliers;
+    for (const mesh of loot) mesh.visible = view.confiscated;
+    doodles.forEach((mesh, i) => (mesh.visible = i < view.graffiti));
   };
 }
 

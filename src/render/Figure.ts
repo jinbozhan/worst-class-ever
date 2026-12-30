@@ -18,7 +18,9 @@ type Prop = NonNullable<FigureView['prop']>;
 
 const PROPS: Record<Prop, { size: Triple; color: number }> = {
   cup: { size: [0.1, 0.15, 0.1], color: 0xffffff },
-  snack: { size: [0.17, 0.1, 0.12], color: 0xff8c1a },
+  chips: { size: [0.14, 0.17, 0.07], color: 0xffc21a },
+  cola: { size: [0.08, 0.14, 0.08], color: 0xd3202c },
+  burger: { size: [0.17, 0.1, 0.15], color: 0xe39a45 },
   note: { size: [0.14, 0.02, 0.11], color: 0xfdf6d8 },
   phone: { size: [0.1, 0.03, 0.18], color: 0x8fd3ff },
 };
@@ -56,7 +58,9 @@ export class Figure {
     const held = (p: Prop) => this.box(PROPS[p].size, PROPS[p].color, HAND_AT);
     this.props = {
       cup: held('cup'),
-      snack: held('snack'),
+      chips: held('chips'),
+      cola: held('cola'),
+      burger: held('burger'),
       note: held('note'),
       phone: held('phone'),
     };
@@ -71,7 +75,7 @@ export class Figure {
 
   /** 须在 root 就位之后调用：走路动作由位移推算。 */
   animate(body: Pose['body'], action: FigureAction, timeSec: number, dt: number): void {
-    this.root.visible = body !== 'expelled';
+    this.root.visible = true;
     this.stars.visible = body === 'stunned';
     this.stars.rotation.y = timeSec * 5;
     this.advanceStride(dt);

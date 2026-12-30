@@ -1,9 +1,12 @@
 import { Held, Pressed, type Command } from '../core/command.ts';
-import { clamp } from '../core/vec.ts';
+import { angleDelta, clamp } from '../core/vec.ts';
 
 const RADIANS_PER_PIXEL = 0.0022;
 const TOUCH_RADIANS_PER_PIXEL = 0.006;
 const MAX_PITCH = 1.35;
+/** 自动转头时每步走完剩余角度的比例 */
+const GLIDE = 0.2;
+const GLIDE_DONE = 0.005;
 
 interface Buttons {
   held?: number;
@@ -22,13 +25,8 @@ const BINDINGS: Record<'prankster' | 'teacher', Bindings> = {
       KeyE: { held: Held.interact },
       KeyC: { pressed: Pressed.crawl },
       KeyF: { pressed: Pressed.sit },
-      KeyQ: { pressed: Pressed.switchMate },
-      Digit1: { pressed: Pressed.throwPlane },
-      Digit2: { pressed: Pressed.throwSmoke },
-      Digit3: { pressed: Pressed.throwFlash },
-      Digit4: { pressed: Pressed.useSpray },
-      Digit5: { pressed: Pressed.throwDart },
-      Digit6: { pressed: Pressed.usePliers },
+      KeyR: { pressed: Pressed.drawer },
+      KeyB: { pressed: Pressed.book },
       KeyG: { held: Held.passNote },
     },
     left: { held: Held.interact },
@@ -40,11 +38,9 @@ const BINDINGS: Record<'prankster' | 'teacher', Bindings> = {
       KeyE: { pressed: Pressed.arrest },
       KeyF: { held: Held.write },
       ShiftLeft: { held: Held.sprint },
-      KeyQ: { pressed: Pressed.rollCall },
-      KeyR: { pressed: Pressed.radar },
     },
     left: { pressed: Pressed.throwChalk },
-    right: { pressed: Pressed.throwEraser },
+    right: {},
   },
 };
 
@@ -62,6 +58,8 @@ export class PlayerInput {
   private drag: { id: number; x: number; y: number } | null = null;
   /** 锁定失败后改为按住拖动转视角 */
   private lockFailed = false;
+  /** 正在自动转向的目标 */
+  private goal: { yaw: number; pitch: number } | null = null;
   private readonly abort = new AbortController();
   private readonly element: HTMLElement;
   private readonly bindings: Bindings;
@@ -107,6 +105,7 @@ export class PlayerInput {
 
   /** 取出这一步的命令；“按下”只生效一次。 */
   take(): Command {
+    this.glide();
     const axis = (plus: string, minus: string) =>
       Number(this.keys.has(plus)) - Number(this.keys.has(minus));
     let { held } = this.touch;
@@ -124,10 +123,9 @@ export class PlayerInput {
     return command;
   }
 
-  /** 切换到另一个人时，视角转到那个人的朝向。 */
-  lookAlong(yaw: number): void {
-    this.yaw = yaw;
-    this.pitch = 0;
+  /** 平滑转向某处；玩家自己一动视角就停。 */
+  glideTo(goal: { yaw: number; pitch: number }): void {
+    this.goal = goal;
   }
 
   release(): void {
@@ -239,7 +237,18 @@ export class PlayerInput {
     window.addEventListener('pointercancel', end, { signal });
   }
 
+  private glide(): void {
+    const { goal } = this;
+    if (!goal) return;
+    const yaw = angleDelta(this.yaw, goal.yaw);
+    const pitch = goal.pitch - this.pitch;
+    this.yaw += yaw * GLIDE;
+    this.pitch += pitch * GLIDE;
+    if (Math.hypot(yaw, pitch) < GLIDE_DONE) this.goal = null;
+  }
+
   private turn(dx: number, dy: number, radiansPerPixel: number): void {
+    this.goal = null;
     const rate = radiansPerPixel * this.sensitivity;
     this.yaw -= dx * rate;
     this.pitch = clamp(this.pitch - dy * rate, -MAX_PITCH, MAX_PITCH);

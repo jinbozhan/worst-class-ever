@@ -6,15 +6,19 @@ const BODY = { walkSpeed: 2.8, crawlSpeed: 1.4 };
 export const MATE: StudentBotConfig = {
   ...BODY,
   reactionSec: [0.3, 0.9],
-  stopAt: 40,
+  stopAt: 60,
   keepAway: 2.5,
   brazen: false,
-  slipPerSec: 0.05,
-  slipSec: [1, 2.5],
-  restSec: 5,
+  slipPerSec: 0.15,
+  slipSec: [1.5, 3.5],
+  restSec: 60,
   hideAfterSec: 8,
+  alwaysNotes: false,
   errands: false,
 };
+
+/** 玩家当老师时的对手：会离座跑腿，也更勤快，因为没有真人带队。 */
+export const RIVAL: StudentBotConfig = { ...MATE, restSec: 58, errands: true };
 
 const FOCUSED = {
   ...BODY,
@@ -23,6 +27,7 @@ const FOCUSED = {
   slipSec: [0, 0],
   restSec: 0,
   hideAfterSec: 5,
+  alwaysNotes: true,
   errands: false,
 } as const;
 

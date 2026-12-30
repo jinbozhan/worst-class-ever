@@ -48,3 +48,34 @@ export function blackboard(): THREE.Texture {
     g.stroke();
   });
 }
+
+/** 学生偷画的：一幅老师的鬼脸，一只乌龟。 */
+export function doodle(index: number): THREE.Texture {
+  return painted(256, 256, (g) => {
+    const circle = (x: number, y: number, r: number, from = 0, to = Math.PI * 2) => {
+      g.beginPath();
+      g.arc(x, y, r, from, to);
+      g.stroke();
+    };
+    g.strokeStyle = index === 0 ? '#ffe27a' : '#ff9ec4';
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    if (index === 0) {
+      circle(128, 130, 88);
+      circle(95, 110, 20);
+      circle(161, 110, 20);
+      circle(128, 150, 45, 0.2, Math.PI - 0.2);
+      circle(100, 34, 22, Math.PI, 0);
+      circle(156, 34, 22, Math.PI, 0);
+      return;
+    }
+    circle(118, 160, 70, Math.PI, 0);
+    circle(212, 130, 24);
+    for (const x of [75, 160]) circle(x, 176, 16, 0, Math.PI);
+    for (const x of [85, 118, 151]) circle(x, 135, 14);
+    g.beginPath();
+    g.moveTo(48, 160);
+    g.lineTo(190, 160);
+    g.stroke();
+  });
+}

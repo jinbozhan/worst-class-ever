@@ -11,7 +11,7 @@ test('鼠标无法锁定时，按住拖动可以转身写板书，Esc 可以暂�
   await page.goto('/?seed=5&duration=60');
   await page.getByRole('radio', { name: '老师', exact: true }).check();
   await page.getByRole('button', { name: '开始上课' }).click();
-  await expect(page.getByTestId('radar')).toBeVisible();
+  await expect(page.getByTestId('action-chalk')).toBeVisible();
   await page.keyboard.down('KeyF');
   const writing = page.getByRole('meter', { name: /写板书/ });
   let x = 900;

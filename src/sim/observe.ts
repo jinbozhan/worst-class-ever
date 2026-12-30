@@ -1,10 +1,11 @@
-import type { PranksterObservation, TeacherObservation } from '../core/observation.ts';
+import type { Pose, PranksterObservation, TeacherObservation } from '../core/observation.ts';
 import { distance2d } from '../core/vec.ts';
 import type { SimEvent } from './context.ts';
 import type { GameMap } from './map/classroom.ts';
 import { poseOf } from './pose.ts';
 import type { Rules } from './rules.ts';
 import type { GameState, Student } from './state.ts';
+import { SNACKS, snackLook } from './systems/desk.ts';
 import { canPassNote, isTaskLeft } from './systems/interaction.ts';
 import { createSight, suspicionRate } from './systems/perception.ts';
 
@@ -27,7 +28,6 @@ export function observeAsTeacher(
       chalkReady: t.chalkCooldown <= 0 && t.stamina >= rules.teacher.chalk.cost,
       writing: t.motion === 'write',
       stunned: t.stunSec > 0,
-      blind: t.blindSec > 0,
       escortTo: zone ?? null,
     },
     students: state.students.map((s) => ({
@@ -52,10 +52,11 @@ export function observeAsPrankster(
 ): PranksterObservation {
   const { teacher: t } = state;
   const pose = poseOf(self);
-  const guilty = {
-    ...pose,
-    action: pose.body === 'crawling' ? 'lookDown' : 'handToMouth',
-  } as const;
+  // 偷吃时抽屉必然开着
+  const guilty: Pose =
+    pose.body === 'crawling'
+      ? { ...pose, action: 'lookDown' }
+      : { ...pose, action: 'handToMouth', drawerOpen: true };
   const seat = map.seats[self.seat];
   if (!seat) throw new Error(`Unknown seat ${self.seat}`);
   return {
@@ -65,6 +66,11 @@ export function observeAsPrankster(
       pose,
       suspicion: self.suspicion,
       seat: seat.exit,
+      snacks: SNACKS.map((id) => ({
+        id,
+        ready: self.refill[id] <= 0,
+        ...snackLook(rules, self.pos, id),
+      })),
       progress: self.task.sec / rules.tasks[self.task.id].sec,
     },
     mates: state.students
@@ -75,11 +81,12 @@ export function observeAsPrankster(
         body: poseOf(s).body,
         playerControlled: s.id === state.controlled,
       })),
-    planes: state.items.plane,
     canPassNote: canPassNote(state, rules, self),
     errands: [
-      ...(isTaskLeft(state, rules, 'lunch') ? [map.spots.lunch] : []),
-      ...(isTaskLeft(state, rules, 'chalkSwap') ? [map.spots.chalkBox] : []),
+      ...(isTaskLeft(state, rules, 'confiscated')
+        ? [{ ...map.spots.confiscated, standing: false }]
+        : []),
+      ...(isTaskLeft(state, rules, 'graffiti') ? [{ ...map.spots.graffiti, standing: true }] : []),
     ],
     teacher: { pos: t.pos, yaw: t.yaw, motion: t.motion },
     exposed: suspicionRate(guilty, self.pos, t.pos, rules, createSight(state, map, rules)) > 0,

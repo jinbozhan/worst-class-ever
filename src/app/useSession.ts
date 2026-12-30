@@ -30,13 +30,11 @@ export function useSession(
 
   useEffect(() => {
     if (!canvas.current) return;
-    let start: HudView | null = null;
     const current = new GameSession(canvas.current, config, {
       onHud: (next, heard) => {
-        const first = (start ??= next);
         setHud(next);
         setCaptions(heard);
-        setTip((i) => advanceTip(i, next, first));
+        setTip((i) => advanceTip(i, next));
       },
       onCue: (cue) => {
         const text = noticeFor(cue, side);

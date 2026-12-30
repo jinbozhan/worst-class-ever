@@ -9,10 +9,9 @@ it.each([1, 2, 3])('挂机必输，且老师从不卡住（种子 %i）', (seed)
   expect(match.stuckCount).toBe(0);
 });
 
-it.each([1, 2, 3])('莽撞玩家赢不了，还会有人出局（种子 %i）', (seed) => {
-  const { match, events } = simulate({ ...config, seed }, 'reckless');
-  expect(match.state.outcome?.winner).toBe('teacher');
-  expect(events.some((e) => e.type === 'expelled')).toBe(true);
+it.each([1, 2, 3])('不看老师一直吃会被抓，得有人来救（种子 %i）', (seed) => {
+  const { match, waits } = simulate({ ...config, seed }, 'reckless');
+  expect(waits.length).toBeGreaterThan(0);
   expect(match.stuckCount).toBe(0);
 });
 

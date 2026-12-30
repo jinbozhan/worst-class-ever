@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { idleCommand } from '../src/core/command.ts';
 import { Match } from '../src/match/match.ts';
 import type { SimEvent } from '../src/sim/context.ts';
+import { poseOf } from '../src/sim/pose.ts';
 import { TEACHER_ID } from '../src/sim/state.ts';
 import { projectCues, projectHud, projectWorld } from '../src/view/project.ts';
 
@@ -33,7 +35,7 @@ describe('老师方保密', () => {
   });
 
   it('不提示谁得手了，否则等于替老师抓人', () => {
-    const done: SimEvent = { type: 'taskDone', student: 's13', task: 'snack', score: 120 };
+    const done: SimEvent = { type: 'taskDone', student: 's13', task: 'chips', score: 2 };
     expect(projectCues([done], TEACHER_ID)).toEqual([]);
     expect(projectCues([done], 's13')).toHaveLength(1);
   });
@@ -48,29 +50,82 @@ describe('老师方保密', () => {
   });
 });
 
-it('学生方能看到队友标记，看不到雷达结果', () => {
-  const { state, map, rules } = new Match({ seed: 3, difficulty: 'homeroom' });
-  state.pings.push({ pos: { x: 0, y: 0, z: 0 }, left: 1 });
-  const world = projectWorld(state, map, rules);
-  expect(world.students.filter((s) => s.marked)).toHaveLength(4);
-  expect(world.pings).toEqual([]);
+describe('老师看得到的动作不能直接认人', () => {
+  const seen = { prankster: new Map<string, number>(), classmate: new Map<string, number>() };
+  const total = { prankster: 0, classmate: 0 };
+  const SEEDS = 8;
+  const booksAtStart = { prankster: 0, classmate: 0 };
+  const count = (role: 'prankster' | 'classmate', what: string) =>
+    seen[role].set(what, (seen[role].get(what) ?? 0) + 1);
+  const share = (role: 'prankster' | 'classmate', what: string) =>
+    (seen[role].get(what) ?? 0) / total[role];
+
+  beforeAll(() => {
+    for (let seed = 0; seed < SEEDS; seed++) {
+      const match = new Match({ seed, difficulty: 'homeroom', side: 'teacher' });
+      for (let i = 0; i < 60 * 60; i++) {
+        match.step(idleCommand(i % 1200 < 600 ? 0 : Math.PI));
+        for (const s of match.state.students) {
+          if (i === 0 && s.bookUp) booksAtStart[s.role]++;
+          const { body, action, bookUp, drawerOpen } = poseOf(s);
+          if (body !== 'seated') continue;
+          total[s.role]++;
+          count(s.role, drawerOpen ? `${action}+drawer` : action);
+          if (bookUp) count(s.role, 'book');
+        }
+      }
+    }
+  }, 60_000);
+
+  it('捣蛋学生和普通同学做得出同样的动作，没有哪个动作只属于一方', () => {
+    const kinds = (role: 'prankster' | 'classmate') => [...seen[role].keys()].sort();
+    expect(kinds('prankster')).toEqual(kinds('classmate'));
+  });
+
+  it('架书的比例从开局第一刻起就相近', () => {
+    const [p, c] = [booksAtStart.prankster / (SEEDS * 5), booksAtStart.classmate / (SEEDS * 23)];
+    expect(Math.abs(p - c)).toBeLessThan(0.15);
+    expect(Math.abs(share('prankster', 'book') - share('classmate', 'book'))).toBeLessThan(0.1);
+  });
+
+  it('捣蛋学生没作案时，发呆、写字和举手的比例与同学相差不到一倍', () => {
+    for (const what of ['none', 'write', 'raiseHand', 'bend', 'handToMouth']) {
+      const ratio = share('prankster', what) / share('classmate', what);
+      expect(ratio, what).toBeGreaterThan(0.5);
+      expect(ratio, what).toBeLessThan(2);
+    }
+  });
 });
 
-it('午饭被吃、钳子被拿走后，画面里的物品随之消失', () => {
-  const { state, map, rules } = new Match({ seed: 3, difficulty: 'homeroom' });
-  expect(projectWorld(state, map, rules).spots).toMatchObject({ lunch: true, pliers: true });
-  state.tasksDone.lunch = 1;
-  state.tasksDone.pliers = 1;
-  expect(projectWorld(state, map, rules).spots).toMatchObject({ lunch: false, pliers: false });
+it('个人得分、排名和抽屉里的东西都不给老师', () => {
+  const { state, map, rules } = new Match({ seed: 3, difficulty: 'homeroom', side: 'teacher' });
+  for (const s of state.students) s.points = s.role === 'prankster' ? 9 : 0;
+  const seen = JSON.stringify([projectWorld(state, map, rules), projectHud(state, map, rules)]);
+  expect(seen).not.toMatch(/points|ranking|prankster/);
+  expect(projectWorld(state, map, rules).drawer).toBeNull();
 });
 
-it('隐身的学生不出现在老师的画面里，队友仍看得见', () => {
-  for (const side of ['teacher', 'prankster'] as const) {
-    const { state, map, rules } = new Match({ seed: 3, difficulty: 'homeroom', side });
-    const s = state.students.find((o) => o.id === 's16');
-    if (!s) throw new Error('No student');
-    s.hiddenSec = 3;
-    const view = projectWorld(state, map, rules).students.find((o) => o.id === 's16');
-    expect(view?.hidden).toBe(side === 'teacher');
-  }
+it('捣蛋学生的座位每局不同，否则老师玩几局就能背下来', () => {
+  const seats = (seed: number) =>
+    new Match({ seed, difficulty: 'homeroom', side: 'teacher' }).state.students
+      .filter((s) => s.role === 'prankster')
+      .map((s) => s.id);
+  const rounds = Array.from({ length: 30 }, (_, seed) => seats(seed));
+  expect(rounds.every((ids) => ids.length === 5)).toBe(true);
+  // 每个有人坐的位置都有可能，不留“肯定不是”的座位
+  expect(new Set(rounds.flat()).size).toBe(28);
+  expect(seats(3)).toEqual(seats(3));
+});
+
+it('学生方能看到同伙标记', () => {
+  const { state, map, rules } = new Match({ seed: 3, difficulty: 'homeroom' });
+  expect(projectWorld(state, map, rules).students.filter((s) => s.marked)).toHaveLength(5);
+});
+
+it('没收的零食被拿走、黑板被涂鸦后，画面随之变化', () => {
+  const { state, map, rules } = new Match({ seed: 3, difficulty: 'homeroom' });
+  expect(projectWorld(state, map, rules)).toMatchObject({ confiscated: true, graffiti: 0 });
+  state.tasksDone.confiscated = 1;
+  state.tasksDone.graffiti = 2;
+  expect(projectWorld(state, map, rules)).toMatchObject({ confiscated: false, graffiti: 2 });
 });

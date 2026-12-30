@@ -1,5 +1,5 @@
-import type { ResultView } from '../view/project.ts';
-import { OUTCOMES, strings } from './strings.ts';
+import type { ResultView, TaskId } from '../view/project.ts';
+import { OUTCOMES, rankLabel, strings, TASK_LABELS } from './strings.ts';
 
 interface Props {
   result: ResultView;
@@ -9,19 +9,27 @@ interface Props {
 }
 
 export function ResultScreen({ result, seed, onRestart, onQuit }: Props) {
+  const tasks = Object.entries(TASK_LABELS).map(([id, label]): [string, number] => [
+    label,
+    result.tasks[id as TaskId],
+  ]);
   const rows: [string, string | number][] = [
     [strings.score, `${result.score} / ${result.targetScore}`],
-    [strings.snacks, result.snacks],
-    [strings.phones, result.phones],
-    [strings.specials, result.specials],
-    [strings.caught, result.caught],
-    [strings.escapes, result.escapes],
+    ...tasks,
+    [strings.arrests, result.caught],
     [strings.seed, seed],
   ];
   return (
     <div className="overlay" role="dialog" aria-label={strings.result}>
       <h2>{result.won ? strings.win : strings.lose}</h2>
       <p>{OUTCOMES[result.outcome.reason]}</p>
+      <ol className="podium" aria-label={strings.ranking}>
+        {result.ranking.map((r) => (
+          <li key={r.id} className={r.isSelf ? 'me' : ''}>
+            {rankLabel(r)} {r.points}
+          </li>
+        ))}
+      </ol>
       <dl>
         {rows.map(([label, value]) => (
           <div key={label}>

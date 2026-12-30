@@ -1,31 +1,28 @@
 import type { Caption } from '../view/captions.ts';
 import type { HudView, StudentHudView } from '../view/project.ts';
+import { ActionBar } from './ActionBar.tsx';
 import { captionText } from './captionText.ts';
-import { Bar, Clock } from './parts.tsx';
-import { controlsFor, ITEMS, mateLabel, promptFor, strings, verbFor } from './strings.ts';
+import { Bar, TopBar } from './parts.tsx';
+import { rankLabel, statusFor, strings } from './strings.ts';
 import { TeacherHud } from './TeacherHud.tsx';
 
-interface Common {
+interface Props {
+  hud: HudView;
   notice: string | null;
   tip: string | null;
   captions: readonly Caption[];
   touch: boolean;
 }
 
-export interface SideProps<H> {
-  hud: H;
-  notice: string | null;
-  touch: boolean;
-}
-
-export function Hud({ hud, notice, tip, captions, touch }: Common & { hud: HudView }) {
+export function Hud({ hud, notice, tip, captions, touch }: Props) {
   return (
     <>
       {hud.side === 'teacher' ? (
         <TeacherHud hud={hud} notice={notice} touch={touch} />
       ) : (
-        <StudentHud hud={hud} notice={notice} touch={touch} />
+        <StudentHud hud={hud} notice={notice} />
       )}
+      {!touch && <ActionBar hud={hud} pad={null} />}
       <div className="guide">
         {tip && (
           <p className="tip">
@@ -41,73 +38,31 @@ export function Hud({ hud, notice, tip, captions, touch }: Common & { hud: HudVi
   );
 }
 
-function StudentHud({ hud, notice, touch }: SideProps<StudentHudView>) {
+function StudentHud({ hud, notice }: { hud: StudentHudView; notice: string | null }) {
   const { interaction } = hud;
+  const status = statusFor(hud);
   return (
     <div className="hud">
       <div className="danger" style={{ opacity: hud.suspicion }} />
-      <div className="top">
-        <Clock sec={hud.timeLeft} />
-        <span data-testid="score">
-          {hud.score} / {hud.targetScore}
-        </span>
-        <span>
-          {strings.caught} {hud.caught} / {hud.maxCaught}
-        </span>
-        {hud.music && <span>{strings.music}</span>}
-      </div>
+      <TopBar hud={hud} />
       <Bar label={strings.suspicion} value={hud.suspicion} tone="alert" />
-      <ul className="squad">
-        {hud.squad.map((m, i) => (
-          <li key={m.id} className={m.controlled ? 'me' : ''}>
-            {mateLabel(i, m.body)} {m.controlled && `（${strings.you}）`}
-            <i style={{ width: `${m.suspicion * 100}%` }} />
+      <ol className="ranking" aria-label={strings.ranking}>
+        {hud.ranking.map((r) => (
+          <li key={r.id} className={r.isSelf ? 'me' : ''}>
+            <span>{rankLabel(r)}</span>
+            <b>{r.points}</b>
           </li>
         ))}
-      </ul>
-      {!touch && <Inventory hud={hud} />}
-      <div className="dot" />
+      </ol>
+      <div className={`dot ${interaction ? 'aimed' : ''}`} />
       <div className="bottom">
         {notice && <p className="notice">{notice}</p>}
-        {hud.detentionLeft !== null && (
-          <p>
-            {strings.detention} {Math.ceil(hud.detentionLeft)} {strings.seconds}
-          </p>
-        )}
-        {hud.hiddenSec > 0 && (
-          <p>
-            {strings.hidden} {Math.ceil(hud.hiddenSec)}
-          </p>
-        )}
+        {status && <p>{status}</p>}
         {hud.noteProgress > 0 && <Bar label={strings.passing} value={hud.noteProgress} />}
-        {interaction && (
-          <Bar
-            label={touch ? verbFor(interaction) : promptFor(interaction)}
-            value={interaction.progress}
-          />
+        {interaction !== null && interaction.progress > 0 && (
+          <Bar label={strings.progress} value={interaction.progress} />
         )}
-        {!touch && <p className="controls">{controlsFor(hud)}</p>}
       </div>
     </div>
-  );
-}
-
-/** 触屏上由道具按钮代替。 */
-function Inventory({ hud }: { hud: StudentHudView }) {
-  return (
-    <>
-      <ul className="items">
-        {ITEMS.map(({ id, key, name }) => (
-          <li key={id} className={hud.items[id] === 0 ? 'empty' : ''}>
-            {key} {name} × <span data-testid={id}>{hud.items[id]}</span>
-          </li>
-        ))}
-      </ul>
-      {hud.notesLeft > 0 && (
-        <p className={`note ${hud.canPassNote ? '' : 'empty'}`}>
-          {strings.note} × {hud.notesLeft}
-        </p>
-      )}
-    </>
   );
 }

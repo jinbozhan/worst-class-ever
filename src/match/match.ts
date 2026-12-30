@@ -1,4 +1,4 @@
-import { MATE } from '../bots/student/config.ts';
+import { MATE, RIVAL } from '../bots/student/config.ts';
 import { StudentBot } from '../bots/student/StudentBot.ts';
 import { TeacherBot } from '../bots/teacher/TeacherBot.ts';
 import type { TeacherConfig } from '../bots/teacher/config.ts';
@@ -36,7 +36,7 @@ export class Match {
   constructor(config: MatchConfig) {
     this.config = config;
     const { durationSec, targetScore } = config;
-    this.rules = createRules(config.difficulty, config.side, {
+    this.rules = createRules(config.difficulty, {
       ...(durationSec !== undefined && { durationSec }),
       ...(targetScore !== undefined && { targetScore }),
     });
@@ -54,7 +54,7 @@ export class Match {
         .map((s) => [
           s.id,
           new StudentBot(
-            { ...MATE, errands: config.side === 'teacher' },
+            config.side === 'teacher' ? RIVAL : MATE,
             deriveRng(config.seed, s.id),
             this.nav,
           ),

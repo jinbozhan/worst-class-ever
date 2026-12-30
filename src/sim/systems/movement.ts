@@ -19,7 +19,9 @@ export function movementSystem(ctx: StepContext): void {
       const speed = crawling ? student.crawlSpeed : student.standSpeed;
       s.pos = walk(ctx, s.pos, crawling ? bodies.crawl : bodies.stand, cmd, speed);
     }
-    if (s.status.kind !== 'stunned' && s.status.kind !== 'expelled') s.yaw = cmd.yaw;
+    if (s.status.kind === 'stunned' || s.fidget.id) continue;
+    s.yaw = cmd.yaw;
+    s.pitch = cmd.pitch;
   }
 }
 

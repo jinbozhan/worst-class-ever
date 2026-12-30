@@ -17,33 +17,22 @@ interface Tone {
 const STEP: Tone[] = [{ freq: 110, to: 60, sec: 0.09, gain: 0.9 }];
 const WRITE_STROKE: Tone[] = [{ filter: 3800, sec: 0.1, gain: 0.5 }];
 
-/** 最后阶段的背景旋律，每拍一个音 */
-const MELODY = [523, 659, 784, 659, 587, 698, 880, 698];
-const BEAT_SEC = 0.28;
-
 const SOUNDS: Partial<Record<CueKind, Tone[]>> = {
-  snack: [
-    { filter: 1800, sec: 0.06, gain: 0.35 },
-    { filter: 1400, sec: 0.06, gain: 0.3, delay: 0.12 },
+  chips: [
+    { filter: 1800, sec: 0.06, gain: 0.5 },
+    { filter: 1400, sec: 0.06, gain: 0.45, delay: 0.12 },
   ],
+  cola: [
+    { freq: 210, to: 340, sec: 0.09, gain: 0.3 },
+    { freq: 190, to: 320, sec: 0.09, gain: 0.3, delay: 0.16 },
+  ],
+  burger: [{ filter: 700, sec: 0.09, gain: 0.22 }],
+  graffiti: [{ filter: 3400, sec: 0.14, gain: 0.35 }],
+  confiscated: [{ filter: 5000, sec: 0.12, gain: 0.25 }],
   note: [{ filter: 4200, sec: 0.1, gain: 0.3 }],
   door: [{ filter: 420, sec: 0.35, gain: 0.45 }],
-  yelp: [{ freq: 620, to: 980, sec: 0.25, gain: 0.45 }],
-  sprayed: [{ filter: 5200, sec: 0.5, gain: 0.4 }],
-  darted: [{ freq: 500, to: 90, sec: 0.6, gain: 0.4 }],
-  cough: [
-    { filter: 600, sec: 0.12, gain: 0.9 },
-    { filter: 500, sec: 0.16, gain: 0.9, delay: 0.2 },
-  ],
-  eraserLanded: [{ filter: 350, sec: 0.35, gain: 1 }],
-  rollCalled: [{ freq: 520, to: 390, sec: 0.35, gain: 0.25 }],
-  radarOn: [{ freq: 800, to: 1600, sec: 0.3, gain: 0.15 }],
   misjudged: [{ freq: 160, to: 90, sec: 0.4, gain: 0.45 }],
   dutyMissed: [{ freq: 260, to: 130, sec: 0.5, gain: 0.35 }],
-  plane: [{ filter: 3200, sec: 0.12, gain: 0.7 }],
-  itemThrown: [{ filter: 700, sec: 0.15, gain: 0.5 }],
-  smoked: [{ filter: 500, sec: 0.7, gain: 0.7 }],
-  flashed: [{ freq: 2400, to: 300, sec: 0.4, gain: 0.35 }],
   rescued: [{ freq: 440, to: 880, sec: 0.25, gain: 0.25 }],
   phone: [{ freq: 900, sec: 0.03, gain: 0.12 }],
   chalkThrown: [{ filter: 900, sec: 0.18, gain: 0.8 }],
@@ -57,7 +46,6 @@ const SOUNDS: Partial<Record<CueKind, Tone[]>> = {
     { freq: 220, to: 110, sec: 0.5, gain: 0.4 },
     { freq: 233, to: 116, sec: 0.5, gain: 0.4 },
   ],
-  escaped: [{ freq: 300, to: 900, sec: 0.25, gain: 0.25 }],
   standBlocked: [{ freq: 140, sec: 0.08, gain: 0.35 }],
   ended: [
     { freq: 1200, sec: 0.5, gain: 0.2 },
@@ -77,8 +65,6 @@ export class GameAudio {
   };
   private walked = 0;
   private untilStroke = 0;
-  private untilBeat = 0;
-  private beat = 0;
 
   constructor() {
     window.addEventListener('pointerdown', this.unlock);
@@ -101,7 +87,6 @@ export class GameAudio {
   /** 每个仿真步调用一次。 */
   update(prev: WorldView, next: WorldView, yaw: number, dt: number): void {
     this.placeListener(next.self, yaw);
-    if (next.music) this.playMelody(dt);
     const { teacher } = next;
     this.walked += distance2d(prev.teacher.pos, teacher.pos);
     if (this.walked >= STRIDE) {
@@ -124,14 +109,6 @@ export class GameAudio {
   dispose(): void {
     window.removeEventListener('pointerdown', this.unlock);
     void this.ctx.close();
-  }
-
-  private playMelody(dt: number): void {
-    this.untilBeat -= dt;
-    if (this.untilBeat > 0) return;
-    this.untilBeat += BEAT_SEC;
-    const freq = MELODY[this.beat++ % MELODY.length] ?? 0;
-    this.play([{ freq, sec: 0.22, gain: 0.05 }], null);
   }
 
   private play(tones: readonly Tone[], pos: Vec3 | null): void {

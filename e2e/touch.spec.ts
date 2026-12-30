@@ -17,18 +17,21 @@ const touch = (
 test('手机上：按住作案、松手停止；趴下后边走边转视角；可暂停', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?seed=5&duration=60');
-  await expect(page.getByText('左边摇杆走动')).toBeVisible();
+  // 这个种子的老师开局不会撞见偷吃
+  await page.goto('/?seed=39&duration=60');
+  await expect(page.getByText('点“打开抽屉”')).toBeVisible();
   await page.getByRole('button', { name: '开始上课' }).tap();
   const cdp = await page.context().newCDPSession(page);
 
-  const act = page.getByRole('button', { name: '偷吃', exact: true });
+  await page.getByRole('button', { name: '打开抽屉' }).tap();
+  const act = page.getByRole('button', { name: '偷喝可乐' });
+  await expect(act).toBeVisible();
   const at = { ...(await centerOf(act)), id: 1 };
-  const progress = page.getByRole('meter', { name: '偷吃', exact: true });
+  const progress = page.getByRole('meter', { name: '长按进行中' });
   await touch(cdp, 'touchStart', [at]);
   await expect.poll(() => progress.getAttribute('aria-valuenow')).not.toBe('0');
-  await touch(cdp, 'touchEnd', []);
   await page.screenshot({ path: 'test-results/touch.png' });
+  await touch(cdp, 'touchEnd', []);
 
   await page.getByRole('button', { name: '趴下' }).tap();
   await expect(page.getByRole('button', { name: '站起' })).toBeVisible();
@@ -52,13 +55,11 @@ test('手机上：按住作案、松手停止；趴下后边走边转视角；�
   expect(errors).toEqual([]);
 });
 
-test('手机上当老师：点名、扔粉笔；竖屏提示横过来', async ({ page }) => {
+test('手机上当老师：扔粉笔；竖屏提示横过来', async ({ page }) => {
   await page.goto('/?seed=5&duration=60');
   await page.getByRole('radio', { name: '老师', exact: true }).check();
   await page.getByRole('button', { name: '开始上课' }).tap();
-  await page.getByRole('button', { name: '点名' }).tap();
-  await expect(page.getByText(/^点名：第 \d 排第 \d 座/)).toBeVisible();
-  await page.getByRole('button', { name: '粉笔', exact: true }).tap();
+  await page.getByRole('button', { name: '扔粉笔' }).tap();
   // 冷却只有一瞬，改看提示是否已进入下一条
   await expect(page.getByText(/提示：回讲台/)).toBeVisible();
   await page.screenshot({ path: 'test-results/touch-teacher.png' });

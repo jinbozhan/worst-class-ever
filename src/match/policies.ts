@@ -1,7 +1,7 @@
 import { CAUTIOUS, GREEDY, SKILLED } from '../bots/student/config.ts';
 import { StudentBot } from '../bots/student/StudentBot.ts';
 import { TeacherBot } from '../bots/teacher/TeacherBot.ts';
-import { Held, idleCommand, type Command } from '../core/command.ts';
+import { Held, idleCommand, Pressed, type Command } from '../core/command.ts';
 import type { NavGrid } from '../core/nav.ts';
 import type { PranksterObservation, TeacherObservation } from '../core/observation.ts';
 import type { RngState } from '../core/rng.ts';
@@ -16,12 +16,22 @@ const BOTS = { cautious: CAUTIOUS, skilled: SKILLED, greedy: GREEDY };
 
 export function createPolicy(name: PolicyName, nav: NavGrid, rng: RngState): Policy {
   if (name === 'idle') return () => idleCommand();
-  if (name === 'reckless') return () => ({ ...idleCommand(), held: Held.interact });
+  if (name === 'reckless') return eatNonstop;
   const bot = new StudentBot(BOTS[name], rng, nav);
   return (obs, dt) => bot.decide(obs, dt);
 }
 
-/** 拟人老师：与 AI 老师同样思路，但反应更慢、瞄不准，也不用点名和雷达。 */
+/** 不看老师，抽屉里有什么就吃什么。 */
+function eatNonstop({ self }: PranksterObservation): Command {
+  if (self.pose.body === 'seated' && !self.pose.drawerOpen) {
+    return { ...idleCommand(), pressed: Pressed.drawer };
+  }
+  const snack = self.snacks.find((s) => s.ready);
+  const { yaw, pitch } = snack ?? idleCommand();
+  return { ...idleCommand(yaw), pitch, held: Held.interact };
+}
+
+/** 拟人老师：与 AI 老师同样思路，但反应更慢、瞄不准。 */
 export function createTeacherPolicy(
   name: TeacherPolicyName,
   match: Match,

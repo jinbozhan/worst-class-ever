@@ -42,7 +42,6 @@ const BODIES: Record<Pose['body'], Partial<Joints>> = {
   // 小腿略向后收，脚才不会穿出课桌前挡板
   seated: { hip: 0.5, thighs: -Math.PI / 2, knees: 1.85, ...ON_DESK },
   standing: {},
-  called: {},
   crawling: {
     pitch: -Math.PI / 2,
     lift: 0.15,
@@ -54,7 +53,6 @@ const BODIES: Record<Pose['body'], Partial<Joints>> = {
   stunned: { roll: 0.35, head: 0.5 },
   escorted: { leftArm: -2.5, leftElbow: -0.7, rightArm: -2.5, rightElbow: -0.7 },
   detained: { head: 0.45 },
-  expelled: {},
 };
 
 const PEEKING: Partial<Joints> = { hip: 0.39, thighs: -1.6, knees: 2.2, ...ON_DESK };

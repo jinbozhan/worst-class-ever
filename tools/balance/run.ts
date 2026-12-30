@@ -2,6 +2,7 @@
 import { availableParallelism } from 'node:os';
 import { isMainThread, Worker, workerData } from 'node:worker_threads';
 import { simulate } from '../../src/match/simulate.ts';
+import { SNACKS } from '../../src/sim/systems/desk.ts';
 import type { Difficulty } from '../../src/sim/rules.ts';
 
 const [gamesArg = '100', difficulty = 'homeroom', target, only] = process.argv.slice(2);
@@ -39,6 +40,9 @@ function report(policy: (typeof POLICIES)[number]): void {
   let wins = 0;
   let steps = 0;
   let stuck = 0;
+  /** 玩家每次被抓后等了多久才获救 */
+  const waits: number[] = [];
+  const eaten = { chips: 0, cola: 0, burger: 0 };
   for (let seed = 0; seed < games; seed++) {
     const run = simulate(
       {
@@ -53,6 +57,8 @@ function report(policy: (typeof POLICIES)[number]): void {
     wins += Number(run.match.state.outcome?.winner === 'prankster');
     steps += run.commands.length;
     stuck += run.match.stuckCount;
+    waits.push(...run.waits);
+    for (const id of SNACKS) eaten[id] += run.match.state.tasksDone[id];
   }
   scores.sort((x, y) => x - y);
   const count = (type: string) => (events.get(type) ?? 0) / games;
@@ -64,13 +70,17 @@ function report(policy: (typeof POLICIES)[number]): void {
       `score p5/20/30/40/50/95 ${[0.05, 0.2, 0.3, 0.4, 0.5, 0.95].map(at).join('/')}`,
       `sec ${(steps / games / 60).toFixed(0)}`,
       `arrested ${count('arrested').toFixed(2)}`,
-      `escaped ${count('escaped').toFixed(2)}`,
-      `expelled ${count('expelled').toFixed(2)}`,
       `rescued ${count('rescued').toFixed(2)}`,
+      `player waits avg/max ${mean(waits).toFixed(0)}/${Math.max(0, ...waits).toFixed(0)}s`,
+      `eaten ${SNACKS.map((id) => `${id} ${(eaten[id] / games).toFixed(1)}`).join(' ')}`,
       `misjudged ${count('misjudged').toFixed(2)}`,
       `chalk ${count('chalkThrown').toFixed(1)}`,
       `stuck ${stuck}`,
       `${((performance.now() - startedAt) / games).toFixed(0)} ms/game`,
     ].join('  '),
   );
+}
+
+function mean(list: readonly number[]): number {
+  return list.reduce((sum, x) => sum + x, 0) / Math.max(1, list.length);
 }

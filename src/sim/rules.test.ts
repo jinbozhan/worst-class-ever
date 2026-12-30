@@ -4,6 +4,7 @@ import { fits } from '../core/geometry.ts';
 import { pitchTo, yawTo } from '../core/vec.ts';
 import { poseOf } from './pose.ts';
 import type { Student } from './state.ts';
+import { snackLook } from './systems/desk.ts';
 import { createSight, suspicionRate } from './systems/perception.ts';
 import { createScene } from './testing.ts';
 
@@ -20,35 +21,30 @@ function stunNextToTeacher({ state }: Scene, s: Student) {
   s.pos = { ...state.teacher.pos, x: state.teacher.pos.x + 0.5 };
 }
 
+/** 对准可乐的视角 */
+const eating = ({ rules, player }: Scene) => snackLook(rules, player.pos, 'cola');
+
 const types = (events: { type: string }[]) => events.map((e) => e.type);
 
 describe('作案', () => {
-  it('坐着按满时长得分；松手保留进度', () => {
-    const scene = createScene();
-    scene.state.teacher.yaw = 0;
-    scene.run(2.5, { s13: { held: Held.interact } });
-    scene.run(1);
-    expect(scene.state.score).toBe(0);
-    scene.run(1.6, { s13: { held: Held.interact } });
-    expect(scene.state.score).toBe(scene.rules.tasks.snack.score);
-  });
-
   it('普通同学按住同样的键不会得分', () => {
     const scene = createScene();
-    scene.run(5, { [scene.classmate.id]: { held: Held.interact } });
+    scene.classmate.drawerOpen = true;
+    scene.run(6, { [scene.classmate.id]: { ...eating(scene), held: Held.interact } });
     expect(scene.state.score).toBe(0);
   });
 
-  it('趴下玩手机的分数高于坐着偷吃', () => {
+  it('趴在桌底可以玩手机', () => {
     const scene = createScene();
     scene.run(0.02, { s13: { pressed: Pressed.crawl } });
-    scene.run(6.1, { s13: { held: Held.interact } });
-    expect(scene.state.tasksDone).toMatchObject({ snack: 0, phone: 1 });
+    scene.run(5.1, { s13: { held: Held.interact } });
+    expect(scene.state.tasksDone.phone).toBe(1);
   });
 
   it('作案时不能同时记笔记，否则一直按着记笔记没有代价', () => {
     const scene = createScene();
-    scene.run(0.1, { s13: { held: Held.interact | Held.note } });
+    scene.player.drawerOpen = true;
+    scene.run(0.1, { s13: { ...eating(scene), held: Held.interact | Held.note } });
     expect(poseOf(scene.player).action).toBe('handToMouth');
     expect(scene.player.noting).toBe(false);
   });
@@ -56,20 +52,25 @@ describe('作案', () => {
 
 describe('怀疑度', () => {
   it('同样的姿态和位置，涨幅与身份无关', () => {
-    const { state, map, rules, player } = createScene();
-    const see = createSight(state, map, rules);
-    const pose = { body: 'seated', action: 'handToMouth' } as const;
-    const rate = suspicionRate(pose, player.pos, state.teacher.pos, rules, see);
-    player.role = 'classmate';
-    expect(rate).toBeGreaterThan(0);
-    expect(suspicionRate(poseOf(player), player.pos, state.teacher.pos, rules, see)).toBe(0);
+    const grown = (role: Student['role']) => {
+      const { state, map, rules, player } = createScene();
+      player.role = role;
+      player.drawerOpen = true;
+      player.fidget.id = 'sip';
+      const see = createSight(state, map, rules);
+      return suspicionRate(poseOf(player), player.pos, state.teacher.pos, rules, see);
+    };
+    expect(grown('prankster')).toBeGreaterThan(0);
+    expect(grown('classmate')).toBe(grown('prankster'));
   });
 
   it('老师面向黑板时偷吃不会被怀疑，转身后会', () => {
     const scene = createScene();
-    scene.run(1, { s13: { held: Held.interact }, teacher: { yaw: 0 } });
+    scene.player.drawerOpen = true;
+    const s13 = { ...eating(scene), held: Held.interact };
+    scene.run(1, { s13, teacher: { yaw: 0 } });
     expect(scene.player.suspicion).toBe(0);
-    scene.run(0.5, { s13: { held: Held.interact }, teacher: { yaw: Math.PI } });
+    scene.run(0.5, { s13, teacher: { yaw: Math.PI } });
     expect(scene.player.suspicion).toBeGreaterThan(0);
   });
 
@@ -166,47 +167,6 @@ describe('老师', () => {
     scene.state.teacher.stamina = 0;
     scene.run(0.1, { teacher: { moveZ: 1, yaw: Math.PI, held: Held.sprint } });
     expect(scene.state.teacher.motion).toBe('walk');
-  });
-});
-
-describe('罚站', () => {
-  function detain() {
-    const scene = createScene();
-    const zone = scene.map.detentionZones[0];
-    if (!zone) throw new Error('No zone');
-    scene.player.status = { kind: 'detained', zone: 0, left: 30, escape: 0, rescue: 0 };
-    scene.player.pos = { x: zone.x, y: 0, z: zone.z };
-    scene.state.score = 500;
-    return scene;
-  }
-
-  it('只有老师在写字时才能开溜，并扣分', () => {
-    const scene = detain();
-    const s13 = { held: Held.interact };
-    scene.run(4, { s13, teacher: { yaw: Math.PI } });
-    expect(poseOf(scene.player).body).toBe('detained');
-    scene.run(4.2, { s13, teacher: { yaw: 0, held: Held.write } });
-    expect(poseOf(scene.player).body).toBe('standing');
-    expect(scene.state.score).toBe(500 - scene.rules.detention.escapePenalty);
-  });
-
-  it('罚站到时间就被请出教室', () => {
-    const scene = detain();
-    scene.run(30.1);
-    expect(poseOf(scene.player).body).toBe('expelled');
-  });
-
-  it('前两次被抓押去罚站，第三次直接出局', () => {
-    const scene = createScene();
-    stunNextToTeacher(scene, scene.player);
-    scene.run(0.02, { teacher: { pressed: Pressed.arrest } });
-    expect(poseOf(scene.player).body).toBe('escorted');
-
-    const last = createScene();
-    last.player.caught = 2;
-    stunNextToTeacher(last, last.player);
-    last.run(0.02, { teacher: { pressed: Pressed.arrest } });
-    expect(poseOf(last.player).body).toBe('expelled');
   });
 });
 

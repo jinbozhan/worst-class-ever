@@ -7,7 +7,7 @@ import { createClassroom } from '../src/sim/map/classroom.ts';
 import { createRules } from '../src/sim/rules.ts';
 
 const STUDENTS = 28;
-const RULES = createRules('homeroom', 'prankster');
+const RULES = createRules('homeroom');
 
 /** below 只统计低于此高度的部分。 */
 function boundsOf(index: number, body: Pose['body'], below = Infinity): THREE.Box3 {

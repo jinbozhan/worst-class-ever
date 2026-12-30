@@ -52,7 +52,7 @@ export class TeacherBot {
   decide(obs: TeacherObservation, dt: number): Command {
     this.modeSec += dt;
     this.sinceBoard += dt;
-    if (!obs.self.stunned && !obs.self.blind) this.transition(obs, dt);
+    if (!obs.self.stunned) this.transition(obs, dt);
     return this.act(obs, dt);
   }
 
@@ -141,7 +141,7 @@ export class TeacherBot {
   ): void {
     const target = obs.students.find((s) => s.id === mode.target);
     mode.unseen = target?.pose ? 0 : mode.unseen + dt;
-    const gone = target?.pose && ['detained', 'expelled'].includes(target.pose.body);
+    const gone = target?.pose?.body === 'detained';
     if (!target || gone || mode.unseen > this.cfg.loseSightSec) this.enter({ kind: 'lecture' });
     else if (obs.self.stamina < this.cfg.lowStamina && target.pose?.body !== 'stunned') {
       this.enterBoard();
@@ -151,7 +151,6 @@ export class TeacherBot {
   private act(obs: TeacherObservation, dt: number): Command {
     const { mode, cfg } = this;
     const { self } = obs;
-    if (self.blind) return command(idle(self.yaw));
     switch (mode.kind) {
       case 'lecture': {
         if (distance2d(self.pos, cfg.boardSpot) > ARRIVED)

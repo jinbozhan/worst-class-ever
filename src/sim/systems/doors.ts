@@ -5,7 +5,7 @@ import type { GameMap } from '../map/classroom.ts';
 import type { GameState } from '../state.ts';
 
 export function doorSystem({ state, map, rules, events, dt }: StepContext): void {
-  const people = [state.teacher, ...state.students.filter((s) => s.status.kind !== 'expelled')];
+  const people = [state.teacher, ...state.students];
   state.doors.forEach((door, i) => {
     const box = map.doors[i];
     if (!box) return;

@@ -12,8 +12,8 @@ test('设置在刷新后保留，暂停时也能改；声音字幕会显示', as
   await expect(page.getByRole('slider', { name: '音量' })).toHaveValue('0.3');
 
   await page.getByRole('button', { name: '开始上课' }).click();
-  await expect(page.getByText(/提示：趁老师背对你/)).toBeVisible();
-  await expect(page.getByText(/脚步声|写字声|嚼东西/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/提示：按 R 打开抽屉/)).toBeVisible();
+  await expect(page.getByText(/脚步声|写字声|薯片声/).first()).toBeVisible({ timeout: 20_000 });
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { value: true, configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -33,7 +33,7 @@ test('老师转身面向黑板，按住 F 写板书', async ({ page }) => {
   await page.goto('/?seed=5&duration=60');
   await page.getByRole('radio', { name: '老师', exact: true }).check();
   await page.getByRole('button', { name: '开始上课' }).click();
-  await expect(page.getByTestId('radar')).toBeVisible();
+  await expect(page.getByTestId('action-chalk')).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.pointerLockElement !== null)).toBe(true);
   await page.keyboard.down('KeyF');
   const writing = page.getByRole('meter', { name: /写板书/ });

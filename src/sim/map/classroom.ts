@@ -32,9 +32,7 @@ const DESK = {
   panelBottom: 0.25,
   panelThickness: 0.04,
 };
-const BOOKS_TOP = 1.05;
 const EMPTY_SEATS = [0, 5, 8, 11, 20, 23, 30, 35];
-const PRANKSTER_SEATS = [13, 16, 22, 25];
 
 export interface Seat {
   index: number;
@@ -42,11 +40,13 @@ export interface Seat {
   z: number;
   /** 起身后站立的位置 */
   exit: { x: number; z: number };
-  owner: 'classmate' | 'prankster' | 'none';
+  row: number;
+  /** 是否有人坐；谁是捣蛋学生由种子决定，不写在地图里 */
+  taken: boolean;
 }
 
 /** 需要走过去才能做的事 */
-export type Spot = 'chalkBox' | 'lunch' | 'pliers';
+export type Spot = 'graffiti' | 'confiscated';
 
 export interface GameMap {
   boxes: readonly Box[];
@@ -62,8 +62,6 @@ export interface GameMap {
   patrolRoute: readonly { x: number; z: number }[];
   officeRoute: readonly { x: number; z: number }[];
   spots: Record<Spot, { x: number; y: number; z: number }>;
-  /** 教室后方的监控探头，朝前俯视 */
-  cameras: readonly { x: number; y: number; z: number }[];
 }
 
 export function createClassroom(): GameMap {
@@ -74,7 +72,7 @@ export function createClassroom(): GameMap {
       index,
       minX: DESK.originX + col * (DESK.width + DESK.gap),
       minZ: DESK.originZ + row * (DESK.depth + DESK.gap),
-      hasBooks: (col + row * 2) % 3 !== 0,
+      row,
     };
   });
   const boxes = [...wallBoxes(), ...officeFurniture(), ...desks.flatMap(deskBoxes)];
@@ -89,7 +87,8 @@ export function createClassroom(): GameMap {
       x: d.minX + DESK.width / 2,
       z: d.minZ + DESK.depth - 0.175,
       exit: { x: d.minX + DESK.width / 2, z: d.minZ + DESK.depth + DESK.gap / 2 },
-      owner: seatOwner(d.index),
+      row: d.row,
+      taken: !EMPTY_SEATS.includes(d.index),
     })),
     podium: { minX: 3.5, maxX: 6.75, minZ: 0.25, maxZ: 1.5, height: 0.25 },
     boardSpot: { x: 5.125, z: 1 },
@@ -98,14 +97,18 @@ export function createClassroom(): GameMap {
       { x: 7.375, z: 1.25 },
       { x: 2, z: 1.25 },
       { x: 8.25, z: 1.25 },
+      { x: 1.125, z: 1.25 },
     ],
     patrolRoute: [
       { x: 0.5, z: 5 },
       { x: 0.5, z: 10.6 },
-      { x: 5, z: 11 },
-      { x: 9.75, z: 10.6 },
+      { x: 5.125, z: 11 },
+      // 穿过中间过道，能从侧面看到立着的书后面
+      { x: 5.125, z: 2.2 },
       { x: 9.75, z: 5 },
-      { x: 5, z: 2.2 },
+      { x: 9.75, z: 10.6 },
+      { x: 5.125, z: 11 },
+      { x: 5.125, z: 2.2 },
     ],
     officeRoute: [
       { x: 0.5, z: 10.6 },
@@ -115,25 +118,15 @@ export function createClassroom(): GameMap {
       { x: 0.5, z: 10.2 },
     ],
     spots: {
-      chalkBox: { x: 5.125, y: 1.1, z: 0.15 },
-      lunch: { x: 0.25, y: 0.75, z: 14.05 },
-      pliers: { x: 1.96, y: 1.1, z: 13 },
+      graffiti: { x: 7.1, y: 1.5, z: 0.1 },
+      confiscated: { x: 0.25, y: 0.75, z: 14.05 },
     },
-    cameras: [
-      { x: 0.6, y: 2.6, z: 11.3 },
-      { x: 9.65, y: 2.6, z: 11.3 },
-    ],
   };
 }
 
 export function floorHeight(map: GameMap, x: number, z: number): number {
   const p = map.podium;
   return x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ ? p.height : 0;
-}
-
-function seatOwner(index: number): Seat['owner'] {
-  if (EMPTY_SEATS.includes(index)) return 'none';
-  return PRANKSTER_SEATS.includes(index) ? 'prankster' : 'classmate';
 }
 
 function box(
@@ -184,7 +177,7 @@ function officeFurniture(): Box[] {
   ];
 }
 
-function deskBoxes(d: { minX: number; minZ: number; hasBooks: boolean }): Box[] {
+function deskBoxes(d: { minX: number; minZ: number }): Box[] {
   const { minX, minZ } = d;
   const maxX = minX + DESK.width;
   const maxZ = minZ + DESK.depth;
@@ -198,11 +191,6 @@ function deskBoxes(d: { minX: number; minZ: number; hasBooks: boolean }): Box[] 
     for (const z of [minZ, maxZ - leg]) {
       out.push(box('deskLeg', [x, 0, z], [x + leg, under, z + leg]));
     }
-  }
-  if (d.hasBooks) {
-    out.push(
-      box('books', [minX + 0.125, top, minZ + 0.0625], [minX + 0.625, BOOKS_TOP, minZ + 0.25]),
-    );
   }
   return out;
 }

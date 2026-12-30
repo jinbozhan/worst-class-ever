@@ -37,18 +37,20 @@ it('看不见的学生不泄露姿态', () => {
   expect(seen.students.every((s) => s.pose === null)).toBe(true);
 });
 
-it('中途切换队友、使用道具后，重放仍一致', () => {
+it('中途开抽屉、架书、转视角后，重放仍一致', () => {
   const match = new Match({ ...config, durationSec: 30 });
   const commands = [];
   while (!match.state.outcome) {
     const n = match.state.step;
-    const pressed =
-      n === 200 || n === 900 ? Pressed.switchMate : n === 400 ? Pressed.throwSmoke : 0;
-    const command = { ...idleCommand(), pressed, held: n % 300 < 200 ? Held.interact : Held.note };
+    const pressed = n % 400 === 200 ? Pressed.drawer : n === 300 ? Pressed.book : 0;
+    const held = n % 300 < 200 ? Held.interact : Held.note;
+    const command = { ...idleCommand(-1), pitch: -0.65, pressed, held };
     commands.push(command);
     match.step(command);
   }
-  expect(match.state.controlled).not.toBe('s13');
+  expect(match.state.students.find((s) => s.id === match.state.controlled)?.points).toBeGreaterThan(
+    0,
+  );
   expect(hashState(replay({ ...config, durationSec: 30 }, commands))).toBe(hashState(match.state));
 });
 

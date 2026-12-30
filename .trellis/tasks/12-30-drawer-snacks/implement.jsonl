@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/game/architecture.md", "reason": "分层与代码位置"}
+{"file": ".trellis/spec/game/coding.md", "reason": "编码规范"}
+{"file": ".trellis/spec/game/testing.md", "reason": "测试规范与覆盖率要求"}
+{"file": ".trellis/tasks/12-30-drawer-snacks/research/reference-4399.md", "reason": "参考游戏的观察结果，区分亲见与推断"}

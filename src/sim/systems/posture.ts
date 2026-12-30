@@ -10,6 +10,9 @@ export function postureSystem(ctx: StepContext): void {
     const { pressed } = commandFor(ctx, s.id, s.yaw);
     if (has(pressed, Pressed.sit)) toggleSit(ctx, s);
     else if (has(pressed, Pressed.crawl)) toggleCrawl(ctx, s);
+    if (s.status.kind !== 'seated') continue;
+    if (has(pressed, Pressed.drawer)) s.drawerOpen = !s.drawerOpen;
+    if (has(pressed, Pressed.book)) s.bookUp = !s.bookUp;
   }
 }
 
@@ -24,6 +27,7 @@ function toggleSit(ctx: StepContext, s: Student): void {
     const seat = nearestFreeSeat(ctx, s);
     if (!seat) return;
     s.pos = { x: seat.x, y: 0, z: seat.z };
+    if (seat.index !== s.seat) s.bookUp = false;
     s.seat = seat.index;
     s.status = { kind: 'seated', seat: seat.index };
     interrupt(s);
