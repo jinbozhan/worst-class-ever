@@ -60,3 +60,23 @@ test('画面上下文丢失时给出提示，而不是卡住', async ({ page }) 
   });
   await expect(page.getByRole('alert')).toContainText('游戏出错了');
 });
+
+test('声音设备不可用时，游戏照常进行', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    AudioContext.prototype.resume = () => Promise.reject(new Error('No audio device'));
+  });
+  await page.goto('/?seed=5&duration=60');
+  await page.getByRole('button', { name: '开始上课' }).click();
+  await expect(page.getByTestId('time')).not.toHaveText('1:00');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  // 继续时会重新启动声音
+  await page.getByRole('button', { name: '继续' }).click();
+  const time = await page.getByTestId('time').textContent();
+  await expect(page.getByTestId('time')).not.toHaveText(time ?? '');
+  expect(errors).toEqual([]);
+});

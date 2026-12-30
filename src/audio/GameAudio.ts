@@ -53,6 +53,13 @@ const SOUNDS: Partial<Record<CueKind, Tone[]>> = {
   ],
 };
 
+/** 没有声音设备或已退出时会失败，游戏照常进行。 */
+function settle(change: Promise<void>): void {
+  change.catch((error: unknown) => {
+    console.warn('Audio state change failed', error);
+  });
+}
+
 /** 合成音效。写字声与脚步声带方位：它们是判断老师动向的主要线索。 */
 export class GameAudio {
   private readonly ctx = new AudioContext();
@@ -61,7 +68,8 @@ export class GameAudio {
   private paused = false;
   private readonly unlock = () => {
     // 手机浏览器只允许在触摸时启动声音
-    if (!this.paused && this.ctx.state === 'suspended') void this.ctx.resume();
+    // iPhone 来电或锁屏后状态是 interrupted，也要恢复
+    if (!this.paused && this.ctx.state !== 'running') settle(this.ctx.resume());
   };
   private walked = 0;
   private untilStroke = 0;
@@ -81,7 +89,7 @@ export class GameAudio {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    void (paused ? this.ctx.suspend() : this.ctx.resume());
+    settle(paused ? this.ctx.suspend() : this.ctx.resume());
   }
 
   /** 每个仿真步调用一次。 */
@@ -108,7 +116,7 @@ export class GameAudio {
 
   dispose(): void {
     window.removeEventListener('pointerdown', this.unlock);
-    void this.ctx.close();
+    settle(this.ctx.close());
   }
 
   private play(tones: readonly Tone[], pos: Vec3 | null): void {
