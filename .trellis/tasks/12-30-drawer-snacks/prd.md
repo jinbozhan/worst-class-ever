@@ -53,7 +53,7 @@
 - [x] A4 AI 卡死 0 次；同种子同输入结果一致。
 - [x] A5 保密测试覆盖抽屉、书和随机座位。
 - [x] A6 R6 的内容在源码中没有残留引用。
-- [ ] A7 `pnpm check`、`pnpm test`、`pnpm build`、`pnpm test:e2e` 全部通过，首屏 JS gzip ≤350 KB。
+- [x] A7 `pnpm check`、`pnpm test`、`pnpm build`、`pnpm test:e2e` 全部通过，首屏 JS gzip ≤350 KB。
 - [ ] A8 用户亲自试玩两个阵营并确认手感。
 
 ## 5. 不做
