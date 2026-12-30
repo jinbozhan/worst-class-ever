@@ -38,26 +38,28 @@ export function ResultScreen({ result, seed, onRestart, onQuit }: Props) {
           </div>
         ))}
       </dl>
-      <button
-        type="button"
-        className="primary"
-        onClick={() => {
-          onRestart(false);
-        }}
-      >
-        {strings.again}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          onRestart(true);
-        }}
-      >
-        {strings.sameSeed}
-      </button>
-      <button type="button" onClick={onQuit}>
-        {strings.quit}
-      </button>
+      <div className="buttons">
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            onRestart(false);
+          }}
+        >
+          {strings.again}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onRestart(true);
+          }}
+        >
+          {strings.sameSeed}
+        </button>
+        <button type="button" onClick={onQuit}>
+          {strings.quit}
+        </button>
+      </div>
     </div>
   );
 }

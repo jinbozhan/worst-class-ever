@@ -66,3 +66,28 @@ test('手机上当老师：扔粉笔；竖屏提示横过来', async ({ page }) 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByText('请把手机横过来玩')).toBeVisible();
 });
+
+for (const side of ['学生', '老师'] as const) {
+  // 手机屏幕矮，按钮若在屏幕外，玩家不知道还能往下滑；tap 会自动滚动，所以先查可见
+  test(`手机上当${side}：玩到结算，并能点到再来一局`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    await page.goto('/?seed=39&duration=12');
+    if (side === '老师') await page.getByRole('radio', { name: '老师', exact: true }).check();
+    await page.getByRole('button', { name: '开始上课' }).tap();
+    await page.getByRole('button', { name: side === '老师' ? '扔粉笔' : '打开抽屉' }).tap();
+
+    const result = page.getByRole('dialog', { name: '结算' });
+    await expect(result).toBeVisible({ timeout: 40_000 });
+    await expect(result).toContainText(side === '老师' ? '你赢了' : '你输了');
+    await page.screenshot({ path: `test-results/touch-result-${side}.png` });
+    await expect(page.getByRole('button', { name: '回到首页' })).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: '重玩这一局' }).tap();
+    await expect(result).toBeHidden();
+    await expect(page.getByTestId('stick')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}

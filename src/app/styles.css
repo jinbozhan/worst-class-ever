@@ -177,6 +177,13 @@ button {
   justify-content: space-between;
 }
 
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+}
+
 .ranking {
   position: absolute;
   top: 1rem;
@@ -386,6 +393,27 @@ button {
 
   .notice {
     font-size: 1.1rem;
+  }
+}
+
+/* 手机横屏很矮，结算须一屏放下，否则看不到按钮 */
+@media (max-height: 500px) {
+  .overlay {
+    gap: 0.6rem;
+  }
+
+  .overlay > * {
+    margin: 0;
+  }
+
+  .overlay dl {
+    columns: 3;
+    column-gap: 2rem;
+    width: min(38rem, 90%);
+  }
+
+  .overlay dl div {
+    break-inside: avoid;
   }
 }
 
