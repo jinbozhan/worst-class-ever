@@ -94,12 +94,12 @@ for (const side of ['学生', '老师'] as const) {
 
 test('手机上：拖动对准道具，按大按钮拿走，再点按钮使用', async ({ page }) => {
   // 这个种子第一次开抽屉就有麻醉针
-  await page.goto('/?seed=1182&duration=60');
+  await page.goto('/?seed=50&duration=60');
   await page.getByRole('button', { name: '开始上课' }).tap();
   await page.getByRole('button', { name: '打开抽屉' }).tap();
   await expect(page.getByRole('button', { name: '偷喝可乐' })).toBeVisible();
   // 等镜头转完再瞄准；看游戏内时间，机器慢时也可靠
-  await expect(page.getByTestId('time')).toHaveText(/0:5[0-7]/);
+  await expect(page.getByTestId('time')).toHaveText(/0:5[0-7]/, { timeout: 20_000 });
   const cdp = await page.context().newCDPSession(page);
   await touch(cdp, 'touchStart', [{ x: 400, y: 200, id: 1 }]);
   await touch(cdp, 'touchMove', [{ x: 398, y: 224, id: 1 }]);

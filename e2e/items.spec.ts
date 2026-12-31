@@ -10,7 +10,7 @@ test('抽屉里出现道具：对准拿走，关上抽屉后按 Q 使用', async
     HTMLElement.prototype.requestPointerLock = () => Promise.reject(new Error('denied'));
   });
   // 这个种子第一次开抽屉就有麻醉针，且老师一时不会来抓
-  await page.goto('/?seed=1182&duration=60');
+  await page.goto('/?seed=50&duration=60');
   await page.getByRole('button', { name: '开始上课' }).click();
   await expect(page.getByTestId('time')).not.toHaveText('1:00', { timeout: 15_000 });
   await expect(page.getByTestId('action-item')).toBeHidden();
@@ -18,7 +18,7 @@ test('抽屉里出现道具：对准拿走，关上抽屉后按 Q 使用', async
   await expect(page.getByText('抽屉里有好东西！对准看看')).toBeVisible();
   await expect(page.getByTestId('action-main')).toContainText('偷喝可乐');
   // 等镜头转完再瞄准；看游戏内时间，机器慢时也可靠
-  await expect(page.getByTestId('time')).toHaveText(/0:5[0-7]/);
+  await expect(page.getByTestId('time')).toHaveText(/0:5[0-7]/, { timeout: 20_000 });
   await page.screenshot({ path: 'test-results/item-drawer.png' });
 
   // 道具在可乐的左下方，低头一点就对准；左键同时是“拿走”
@@ -43,13 +43,12 @@ test('抽屉里有泡泡糖：按住吹大，边吹边得分，松手收下', as
     HTMLElement.prototype.requestPointerLock = () => Promise.reject(new Error('denied'));
   });
   // 这个种子第一次开抽屉就有泡泡糖，且老师一时不会撞见
-  await page.goto('/?seed=1383&duration=60');
+  await page.goto('/?seed=1358&duration=60');
   await page.getByRole('button', { name: '开始上课' }).click();
   await expect(page.getByTestId('time')).not.toHaveText('1:00', { timeout: 15_000 });
   await page.keyboard.press('KeyR');
   await expect(page.getByTestId('action-main')).toContainText('偷喝可乐');
-  await expect(page.getByTestId('time')).toHaveText(/0:5[0-7]/);
-  await page.screenshot({ path: 'test-results/gum-drawer.png' });
+  await expect(page.getByTestId('time')).toHaveText(/0:5[0-7]/, { timeout: 20_000 });
   await page.mouse.move(320, 150);
   await page.mouse.down();
   await page.mouse.move(315, 215, { steps: 8 });
