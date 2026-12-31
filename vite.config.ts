@@ -6,7 +6,8 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   test: {
-    testTimeout: 15_000,
+    // 整局模拟在 CI 上比本机慢几倍
+    testTimeout: 60_000,
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     coverage: {
       include: ['src/{core,sim,bots}/**/*.ts'],

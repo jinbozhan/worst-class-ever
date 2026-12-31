@@ -3,7 +3,9 @@ import { idleCommand } from '../src/core/command.ts';
 import { Match } from '../src/match/match.ts';
 import type { SimEvent } from '../src/sim/context.ts';
 import { poseOf } from '../src/sim/pose.ts';
-import { TEACHER_ID } from '../src/sim/state.ts';
+import { createClassroom } from '../src/sim/map/classroom.ts';
+import { createRules } from '../src/sim/rules.ts';
+import { createState, TEACHER_ID } from '../src/sim/state.ts';
 import { projectCues, projectHud, projectWorld } from '../src/view/project.ts';
 
 /** 老师玩家能得到的一切信息 */
@@ -75,7 +77,7 @@ describe('老师看得到的动作不能直接认人', () => {
         }
       }
     }
-  }, 60_000);
+  }, 180_000);
 
   it('捣蛋学生和普通同学做得出同样的动作，没有哪个动作只属于一方', () => {
     const kinds = (role: 'prankster' | 'classmate') => [...seen[role].keys()].sort();
@@ -106,9 +108,10 @@ it('个人得分、排名和抽屉里的东西都不给老师', () => {
 });
 
 it('捣蛋学生的座位每局不同，否则老师玩几局就能背下来', () => {
+  const map = createClassroom();
   const seats = (seed: number) =>
-    new Match({ seed, difficulty: 'homeroom', side: 'teacher' }).state.students
-      .filter((s) => s.role === 'prankster')
+    createState(map, createRules('homeroom'), seed, 'teacher')
+      .students.filter((s) => s.role === 'prankster')
       .map((s) => s.id);
   const rounds = Array.from({ length: 30 }, (_, seed) => seats(seed));
   expect(rounds.every((ids) => ids.length === 5)).toBe(true);
