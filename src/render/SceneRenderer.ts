@@ -3,6 +3,7 @@ import type { Settings } from '../core/settings.ts';
 import { angleDelta, type Vec3 } from '../core/vec.ts';
 import { TEACHER, type FigureView, type GameMap, type WorldView } from '../view/project.ts';
 import { DeskProps } from './desk.ts';
+import { ItemProps } from './items.ts';
 import { Figure } from './Figure.ts';
 import { lookFor, TEACHER_LOOK } from './looks.ts';
 import { buildRoom, type Room } from './room.ts';
@@ -33,6 +34,7 @@ export class SceneRenderer {
     }),
   );
   private readonly desks = new DeskProps();
+  private readonly items = new ItemProps();
   private readonly sun = new THREE.DirectionalLight(0xffe2b0, 2.6);
   private eyeHeight: number | null = null;
 
@@ -51,6 +53,7 @@ export class SceneRenderer {
       this.teacher.root,
       this.projectiles,
       this.desks.root,
+      this.items.root,
       this.beacon,
       this.sun,
       this.sun.target,
@@ -107,6 +110,7 @@ export class SceneRenderer {
     this.camera.rotation.set(look.pitch, look.yaw, 0);
     this.teacher.root.visible = next.self.id !== TEACHER;
     this.desks.update(next, this.camera, timeSec);
+    this.items.update(next, timeSec);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -115,6 +119,7 @@ export class SceneRenderer {
     this.teacher.dispose();
     for (const f of this.students.values()) f.dispose();
     this.desks.dispose();
+    this.items.dispose();
     this.projectiles.geometry.dispose();
     this.projectiles.material.dispose();
     this.projectiles.dispose();
@@ -133,11 +138,12 @@ export class SceneRenderer {
     return figure;
   }
 
-  private drawEffects({ chalks, escortTo }: WorldView): void {
+  private drawEffects({ thrown, escortTo }: WorldView): void {
     const m = new THREE.Matrix4();
+    const chalks = thrown.filter((p) => p.kind === 'chalk');
     this.projectiles.count = Math.min(MAX_PROJECTILES, chalks.length);
-    chalks.slice(0, MAX_PROJECTILES).forEach((p, i) => {
-      this.projectiles.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z));
+    chalks.slice(0, MAX_PROJECTILES).forEach(({ pos }, i) => {
+      this.projectiles.setMatrixAt(i, m.makeTranslation(pos.x, pos.y, pos.z));
     });
     this.projectiles.instanceMatrix.needsUpdate = true;
     this.beacon.visible = escortTo !== null;

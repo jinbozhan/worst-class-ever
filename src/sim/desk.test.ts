@@ -3,7 +3,7 @@ import { Held, Pressed } from '../core/command.ts';
 import type { SnackId } from '../core/observation.ts';
 import { pitchTo, yawTo } from '../core/vec.ts';
 import { poseOf } from './pose.ts';
-import { aimedSnack, SNACKS, snackLook } from './systems/desk.ts';
+import { aimedSlot, SNACKS, slotLook } from './systems/desk.ts';
 import { createSight } from './systems/perception.ts';
 import { createScene } from './testing.ts';
 
@@ -12,7 +12,7 @@ const AWAY = { yaw: 0 };
 const WATCHING = { yaw: Math.PI };
 
 function eat({ rules, player }: Scene, id: SnackId) {
-  return { ...snackLook(rules, player.pos, id), held: Held.interact };
+  return { ...slotLook(rules, player.pos, id), held: Held.interact };
 }
 
 describe('抽屉与零食', () => {
@@ -31,11 +31,11 @@ describe('抽屉与零食', () => {
     const { player, rules } = createScene();
     player.drawerOpen = true;
     for (const id of SNACKS) {
-      Object.assign(player, snackLook(rules, player.pos, id));
-      expect(aimedSnack(rules, player)).toBe(id);
+      Object.assign(player, slotLook(rules, player.pos, id));
+      expect(aimedSlot(rules, player)).toBe(id);
     }
     Object.assign(player, { yaw: 0, pitch: 0 });
-    expect(aimedSnack(rules, player)).toBeNull();
+    expect(aimedSlot(rules, player)).toBeNull();
   });
 
   it('吃掉的零食要等补货，不能一直吃同一种', () => {

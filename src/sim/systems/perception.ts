@@ -1,4 +1,4 @@
-import { canSee } from '../../core/geometry.ts';
+import { canSee, crossesSphere } from '../../core/geometry.ts';
 import type { Pose } from '../../core/observation.ts';
 import { angleDelta, distance2d, yawTo, type Vec3 } from '../../core/vec.ts';
 import type { StepContext } from '../context.ts';
@@ -51,9 +51,13 @@ export function createSight(state: GameState, map: GameMap, rules: Rules): Sight
   const eye = { x: t.pos.x, y: t.pos.y + rules.heights.teacherEye, z: t.pos.z };
   const halfFov = (rules.difficulty.fovDeg * Math.PI) / 360;
   const range = rules.suspicion.falloff.at(-1)?.within ?? 0;
+  const { radius } = rules.items.smoke;
   return (point) =>
+    // 晕着、滑倒时顾不上看
+    t.stunSec <= 0 &&
     Math.abs(angleDelta(t.yaw, yawTo(eye, point))) <= halfFov &&
-    canSee(eye, point, range, blockers);
+    canSee(eye, point, range, blockers) &&
+    !state.smokes.some(({ pos }) => crossesSphere(eye, point, { center: pos, radius }));
 }
 
 /** 每秒怀疑增速，取最可疑的一处。只接收姿态与位置，从类型上就读不到身份。 */

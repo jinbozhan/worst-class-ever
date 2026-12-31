@@ -1,6 +1,7 @@
 import type { Vec3 } from './vec.ts';
 
 export type SnackId = 'chips' | 'cola' | 'burger';
+export type ItemId = 'smoke' | 'dart' | 'banana';
 
 /**
  * 旁人能看到的身体状态。不含身份，也不含“是否在作案”：
@@ -45,6 +46,10 @@ export interface PranksterObservation {
     suspicion: number;
     seat: { x: number; z: number };
     snacks: { id: SnackId; ready: boolean; yaw: number; pitch: number }[];
+    /** 抽屉里有道具时，看向它的视角 */
+    offer: { yaw: number; pitch: number } | null;
+    /** 手里的道具 */
+    item: ItemId | null;
     /** 当前作案进度 0–1，做完归零 */
     progress: number;
   };

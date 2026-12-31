@@ -2,7 +2,7 @@ import type { Pose } from '../core/observation.ts';
 import type { Vec3 } from '../core/vec.ts';
 import type { Rules } from './rules.ts';
 import type { Student } from './state.ts';
-import { snackPos } from './systems/desk.ts';
+import { slotPos } from './systems/desk.ts';
 
 const FIDGET_ACTION = {
   drink: 'handToMouth',
@@ -54,7 +54,7 @@ export function suspects(pose: Pose, pos: Vec3, rules: Rules): Suspect[] {
       if (pose.action === 'handToMouth') out.push({ points: hand, perSec: r.handToMouthPerSec });
       if (pose.action === 'whisper') out.push({ points: hand, perSec: r.whisperPerSec });
       if (pose.drawerOpen) {
-        out.push({ points: [snackPos(rules, pos, 'cola')], perSec: r.drawerPerSec });
+        out.push({ points: [slotPos(rules, pos, 'cola')], perSec: r.drawerPerSec });
       }
       return out;
     }

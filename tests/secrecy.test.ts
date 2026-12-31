@@ -53,7 +53,7 @@ describe('老师方保密', () => {
 describe('老师看得到的动作不能直接认人', () => {
   const seen = { prankster: new Map<string, number>(), classmate: new Map<string, number>() };
   const total = { prankster: 0, classmate: 0 };
-  const SEEDS = 8;
+  const SEEDS = 30;
   const booksAtStart = { prankster: 0, classmate: 0 };
   const count = (role: 'prankster' | 'classmate', what: string) =>
     seen[role].set(what, (seen[role].get(what) ?? 0) + 1);

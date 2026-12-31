@@ -1,5 +1,6 @@
 import type {
   Cue,
+  ItemId,
   Outcome,
   Rank,
   Side,
@@ -97,6 +98,12 @@ export const TASK_LABELS: Record<TaskId, string> = {
   confiscated: '拿回零食',
 };
 
+export const ITEM_LABELS: Record<ItemId, { take: string; use: string }> = {
+  smoke: { take: '拿走烟雾弹', use: '扔烟雾弹' },
+  dart: { take: '拿走麻醉针', use: '射麻醉针' },
+  banana: { take: '拿走香蕉皮', use: '扔香蕉皮' },
+};
+
 /** 按钮说明不了的处境，才用文字提示。 */
 export function statusFor(hud: StudentHudView): string | null {
   switch (hud.body) {
@@ -131,8 +138,12 @@ function teacherNotice(cue: Cue): string | null {
 export function noticeFor(cue: Cue, side: Side): string | null {
   if (side === 'teacher') return teacherNotice(cue);
   if (cue.kind === 'arrested' && !cue.mine) return '有同学被抓了，去罚站区救人！';
+  if (cue.kind === 'darted') return '射中了，老师动不了！';
+  if (cue.kind === 'slipped') return '老师踩到香蕉皮，滑倒了！';
   if (!cue.mine) return null;
   switch (cue.kind) {
+    case 'itemFound':
+      return '抽屉里有道具！对准它拿走';
     case 'taskDone':
       return '得手了！';
     case 'standBlocked':

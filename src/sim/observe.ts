@@ -5,8 +5,9 @@ import type { GameMap } from './map/classroom.ts';
 import { poseOf } from './pose.ts';
 import type { Rules } from './rules.ts';
 import type { GameState, Student } from './state.ts';
-import { SNACKS, snackLook } from './systems/desk.ts';
+import { SNACKS, slotLook } from './systems/desk.ts';
 import { canPassNote, isTaskLeft } from './systems/interaction.ts';
+import { heldItem, offeredItem } from './systems/items.ts';
 import { createSight, suspicionRate } from './systems/perception.ts';
 
 /** 老师能感知到的一切。events 为上一步的事件，从中取出听得到的声音。 */
@@ -69,8 +70,10 @@ export function observeAsPrankster(
       snacks: SNACKS.map((id) => ({
         id,
         ready: self.refill[id] <= 0,
-        ...snackLook(rules, self.pos, id),
+        ...slotLook(rules, self.pos, id),
       })),
+      offer: offeredItem(state, self) ? slotLook(rules, self.pos, 'item') : null,
+      item: heldItem(state, self),
       progress: self.task.sec / rules.tasks[self.task.id].sec,
     },
     mates: state.students

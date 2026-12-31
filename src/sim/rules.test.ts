@@ -4,7 +4,7 @@ import { fits } from '../core/geometry.ts';
 import { pitchTo, yawTo } from '../core/vec.ts';
 import { poseOf } from './pose.ts';
 import type { Student } from './state.ts';
-import { snackLook } from './systems/desk.ts';
+import { slotLook } from './systems/desk.ts';
 import { createSight, suspicionRate } from './systems/perception.ts';
 import { createScene } from './testing.ts';
 
@@ -22,7 +22,7 @@ function stunNextToTeacher({ state }: Scene, s: Student) {
 }
 
 /** 对准可乐的视角 */
-const eating = ({ rules, player }: Scene) => snackLook(rules, player.pos, 'cola');
+const eating = ({ rules, player }: Scene) => slotLook(rules, player.pos, 'cola');
 
 const types = (events: { type: string }[]) => events.map((e) => e.type);
 

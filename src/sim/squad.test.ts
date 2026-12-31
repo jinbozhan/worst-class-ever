@@ -3,7 +3,7 @@ import { Held, Pressed } from '../core/command.ts';
 import { pitchTo, yawTo } from '../core/vec.ts';
 import { poseOf } from './pose.ts';
 import type { Student } from './state.ts';
-import { snackLook } from './systems/desk.ts';
+import { slotLook } from './systems/desk.ts';
 import { createScene, PRANKSTERS } from './testing.ts';
 
 type Scene = ReturnType<typeof createScene>;
@@ -126,7 +126,7 @@ describe('普通同学的无辜动作', () => {
     player.drawerOpen = true;
     classmate.drawerOpen = true;
     classmate.fidget = { id: 'sip', left: 5 };
-    scene.run(0.5, { s13: { ...snackLook(rules, player.pos, 'cola'), held: Held.interact } });
+    scene.run(0.5, { s13: { ...slotLook(rules, player.pos, 'cola'), held: Held.interact } });
     expect(player.task.active).toBe(true);
     expect(poseOf(player)).toEqual(poseOf(classmate));
   });

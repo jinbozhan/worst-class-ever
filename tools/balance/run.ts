@@ -73,6 +73,7 @@ function report(policy: (typeof POLICIES)[number]): void {
       `rescued ${count('rescued').toFixed(2)}`,
       `player waits avg/max ${mean(waits).toFixed(0)}/${Math.max(0, ...waits).toFixed(0)}s`,
       `eaten ${SNACKS.map((id) => `${id} ${(eaten[id] / games).toFixed(1)}`).join(' ')}`,
+      `items used ${count('itemUsed').toFixed(1)} smoke ${count('smoked').toFixed(2)} dart ${count('darted').toFixed(2)} slip ${count('slipped').toFixed(2)}`,
       `misjudged ${count('misjudged').toFixed(2)}`,
       `chalk ${count('chalkThrown').toFixed(1)}`,
       `stuck ${stuck}`,

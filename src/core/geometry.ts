@@ -7,6 +7,12 @@ export interface Box {
   kind: 'wall' | 'deskTop' | 'deskPanel' | 'deskLeg' | 'books' | 'furniture' | 'door';
 }
 
+/** 挡视线的球体，用于烟雾 */
+export interface Sphere {
+  center: Vec3;
+  radius: number;
+}
+
 export interface Body {
   radius: number;
   height: number;
@@ -108,4 +114,14 @@ export function canSee(eye: Vec3, point: Vec3, maxDist: number, blockers: readon
   if (dist < EPS) return true;
   const dir = { x: d.x / dist, y: d.y / dist, z: d.z / dist };
   return blockers.every((b) => rayBox(eye, dir, dist, b) >= dist - 1e-4);
+}
+
+/** 线段 ab 是否穿过球体（端点在球内也算）。 */
+export function crossesSphere(a: Vec3, b: Vec3, { center, radius }: Sphere): boolean {
+  const ab = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+  const ac = { x: center.x - a.x, y: center.y - a.y, z: center.z - a.z };
+  const len2 = ab.x ** 2 + ab.y ** 2 + ab.z ** 2;
+  const along = len2 < EPS ? 0 : (ac.x * ab.x + ac.y * ab.y + ac.z * ab.z) / len2;
+  const t = nearest(along, 0, 1);
+  return Math.hypot(ac.x - ab.x * t, ac.y - ab.y * t, ac.z - ab.z * t) < radius;
 }

@@ -1,7 +1,7 @@
 import { Held, Pressed } from '../core/command.ts';
 import type { HudView, StudentHudView, TeacherHudView } from '../view/project.ts';
 import type { IconName } from './icons.tsx';
-import { strings, TASK_LABELS } from './strings.ts';
+import { ITEM_LABELS, strings, TASK_LABELS } from './strings.ts';
 
 /** 屏幕上的一个操作按钮。桌面显示按键，触屏直接点。 */
 export interface Action {
@@ -21,7 +21,7 @@ export function actionsFor(hud: HudView): Action[] {
 }
 
 function studentActions(hud: StudentHudView): Action[] {
-  if (hud.body === 'seated') return [...seatedActions(hud), mainAction(hud)];
+  if (hud.body === 'seated') return [...seatedActions(hud), ...itemAction(hud), mainAction(hud)];
   if (hud.body !== 'standing' && hud.body !== 'crawling') return [];
   const peek: Action = {
     id: 'peek',
@@ -42,6 +42,7 @@ function studentActions(hud: StudentHudView): Action[] {
       press: Pressed.sit,
       ready: hud.canSit,
     },
+    ...itemAction(hud),
     mainAction(hud),
   ];
 }
@@ -57,6 +58,12 @@ function mainAction({ interaction, drawerOpen }: StudentHudView): Action {
     ready: interaction !== null,
     main: true,
   };
+}
+
+function itemAction({ item, canUseItem }: StudentHudView): Action[] {
+  if (!item) return [];
+  const label = ITEM_LABELS[item].use;
+  return [{ id: 'item', icon: item, label, key: 'Q', press: Pressed.useItem, ready: canUseItem }];
 }
 
 function crawlAction({ body }: StudentHudView): Action {
@@ -98,7 +105,14 @@ function seatedActions(hud: StudentHudView): Action[] {
 }
 
 function labelOf(interaction: NonNullable<StudentHudView['interaction']>): string {
-  return interaction.kind === 'rescue' ? strings.rescue : TASK_LABELS[interaction.task];
+  switch (interaction.kind) {
+    case 'rescue':
+      return strings.rescue;
+    case 'item':
+      return ITEM_LABELS[interaction.item].take;
+    case 'task':
+      return TASK_LABELS[interaction.task];
+  }
 }
 
 function teacherActions(hud: TeacherHudView): Action[] {

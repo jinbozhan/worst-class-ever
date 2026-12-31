@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Held, idleCommand, Pressed, type Command } from '../src/core/command.ts';
 import { Match } from '../src/match/match.ts';
-import { snackLook } from '../src/sim/systems/desk.ts';
+import { slotLook } from '../src/sim/systems/desk.ts';
 import { advanceTip, tipText } from '../src/ui/tips.ts';
 import { projectHud } from '../src/view/project.ts';
 
@@ -27,7 +27,7 @@ it('新手照着提示做，每条都能完成', () => {
   state.score = 50;
   act({}, 0.1);
   expect(tip, '同伙得分不算自己学会').toBe(1);
-  act({ ...snackLook(rules, self.pos, 'burger'), held: Held.interact }, 3);
+  act({ ...slotLook(rules, self.pos, 'burger'), held: Held.interact }, 3);
   expect(tip).toBe(2);
   act({ held: Held.note }, 0.5);
   expect(tip).toBe(3);

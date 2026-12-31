@@ -6,9 +6,9 @@ export type Difficulty = 'intern' | 'homeroom' | 'dean';
 export const STEP_SEC = 1 / 60;
 
 const TASKS = {
-  chips: { sec: 2, score: 2, soundEverySec: 1, loudness: 75, radius: 5.5 },
-  cola: { sec: 3, score: 3, soundEverySec: 1, loudness: 60, radius: 5 },
-  burger: { sec: 5, score: 6, soundEverySec: 1, loudness: 45, radius: 3.5 },
+  chips: { sec: 1.6, score: 2, soundEverySec: 1, loudness: 75, radius: 5.5 },
+  cola: { sec: 2.4, score: 3, soundEverySec: 1, loudness: 60, radius: 5 },
+  burger: { sec: 4, score: 6, soundEverySec: 1, loudness: 45, radius: 3.5 },
   phone: { sec: 5, score: 4, soundEverySec: 2, loudness: 45, radius: 3.5 },
   note: { sec: 2, score: 5, soundEverySec: 2, loudness: 45, radius: 4 },
   graffiti: { sec: 4, score: 10, soundEverySec: 1, loudness: 60, radius: 5 },
@@ -16,7 +16,7 @@ const TASKS = {
 };
 
 const BASE = {
-  match: { durationSec: 300, targetScore: 120 },
+  match: { durationSec: 300, targetScore: 125 },
   pranksters: 5,
   bodies: {
     stand: { radius: 0.28, height: 1.6 },
@@ -48,15 +48,29 @@ const BASE = {
   /** 相对座位的位置：-z 朝黑板，+x 为右手边 */
   desk: {
     refillSec: 60,
-    snackAt: {
+    slotAt: {
       chips: { x: 0.55, y: 0.7, z: -0.5 },
       cola: { x: 0.55, y: 0.7, z: -0.3 },
       burger: { x: 0.55, y: 0.7, z: -0.1 },
+      item: { x: 0.42, y: 0.74, z: -0.19 },
     },
-    /** 准星偏离零食多少弧度以内算对准 */
+    /** 准星偏离多少弧度以内算对准 */
     aimTolerance: 0.2,
     /** 立起的书：近处的老师能从上方看进来 */
     book: { halfWidth: 0.28, nearZ: -0.36, farZ: -0.42, bottom: 0.75, top: 1.25 },
+  },
+  /** 只有玩家扮演的学生能抽到 */
+  items: {
+    dropProb: 0.25,
+    /** 防止反复开关抽屉刷道具 */
+    rollEverySec: 30,
+    /** 使用时被老师看见所加的怀疑 */
+    seenSuspicion: 40,
+    gravity: 9.8,
+    speed: { smoke: 10, dart: 20, banana: 8 },
+    smoke: { radius: 2.2, sec: 6 },
+    dart: { stunSec: 4 },
+    banana: { radius: 0.45, sec: 30, stunSec: 2.5 },
   },
   door: { range: 1.2, closeSec: 2, sound: { loudness: 35, radius: 4 } },
   teacher: {

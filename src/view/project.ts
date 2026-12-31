@@ -1,4 +1,4 @@
-import type { Pose, SnackId, TeacherMotion } from '../core/observation.ts';
+import type { ItemId, Pose, SnackId, TeacherMotion } from '../core/observation.ts';
 import type { Box } from '../core/geometry.ts';
 import { distance2d, type Vec3 } from '../core/vec.ts';
 import type { SimEvent } from '../sim/context.ts';
@@ -18,10 +18,11 @@ import {
   resolveInteraction,
   type Interaction,
 } from '../sim/systems/interaction.ts';
-import { aimedSnack, SNACKS, snackLook, snackPos, standingBooks } from '../sim/systems/desk.ts';
+import { aimedSlot, SNACKS, slotLook, slotPos, standingBooks } from '../sim/systems/desk.ts';
+import { canUseItem, heldItem, offeredItem } from '../sim/systems/items.ts';
 import { nearestFreeSeat } from '../sim/systems/posture.ts';
 
-export type { GameMap, Interaction, Outcome, Side, SnackId, TaskId };
+export type { GameMap, Interaction, ItemId, Outcome, Side, SnackId, TaskId };
 
 /** WorldView.self.id 为此值时，玩家扮演老师 */
 export const TEACHER = TEACHER_ID;
@@ -41,7 +42,11 @@ export interface FigureView {
 export interface WorldView {
   teacher: { pos: Vec3; yaw: number; motion: TeacherMotion; stunned: boolean };
   students: FigureView[];
-  chalks: Vec3[];
+  thrown: { kind: 'chalk' | ItemId; pos: Vec3 }[];
+  smokes: Vec3[];
+  smokeRadius: number;
+  /** 地上的香蕉皮 */
+  peels: Vec3[];
   /** 立着的书 */
   books: Extent[];
   /** 自己抽屉里的零食，没开抽屉时为 null */
@@ -63,6 +68,7 @@ export interface DrawerView {
   /** 打开后镜头该转向的方向 */
   look: { yaw: number; pitch: number };
   snacks: { id: SnackId; pos: Vec3; aimed: boolean; eating: boolean }[];
+  item: { id: ItemId; pos: Vec3; aimed: boolean } | null;
 }
 
 export type HudView = StudentHudView | TeacherHudView;
@@ -98,6 +104,9 @@ export interface StudentHudView {
   /** 正在写字装乖 */
   writing: boolean;
   arrests: number;
+  /** 手里的道具 */
+  item: ItemId | null;
+  canUseItem: boolean;
   canPassNote: boolean;
   /** 纸条进度 0–1 */
   noteProgress: number;
@@ -149,9 +158,12 @@ export function projectWorld(state: GameState, map: GameMap, rules: Rules): Worl
       prop: propOf(s),
       marked: asTeacher ? s.caught > 0 : s.role === 'prankster',
     })),
-    chalks: state.projectiles.map((p) => ({ ...p.pos })),
+    thrown: state.projectiles.map(({ kind, pos }) => ({ kind, pos: { ...pos } })),
+    smokes: state.smokes.map((s) => ({ ...s.pos })),
+    smokeRadius: rules.items.smoke.radius,
+    peels: state.peels.map((p) => ({ ...p.pos })),
     books: standingBooks(state, map, rules).map(({ min, max }) => ({ min, max })),
-    drawer: asTeacher ? null : drawerOf(getStudent(state, state.controlled), rules),
+    drawer: asTeacher ? null : drawerOf(state, getStudent(state, state.controlled), rules),
     self: asTeacher
       ? { id: TEACHER_ID, pos: { ...t.pos }, yaw: t.yaw, eyeHeight: rules.heights.teacherEye }
       : studentEye(getStudent(state, state.controlled), rules),
@@ -162,17 +174,23 @@ export function projectWorld(state: GameState, map: GameMap, rules: Rules): Worl
   };
 }
 
-function drawerOf(s: Student, rules: Rules): DrawerView | null {
+function drawerOf(state: GameState, s: Student, rules: Rules): DrawerView | null {
   if (!s.drawerOpen) return null;
-  const aimed = aimedSnack(rules, s);
+  const offer = offeredItem(state, s);
+  const aimed = aimedSlot(rules, s, offer !== null);
   return {
-    look: snackLook(rules, s.pos, 'cola'),
+    look: slotLook(rules, s.pos, 'cola'),
     snacks: SNACKS.filter((id) => s.refill[id] <= 0).map((id) => ({
       id,
-      pos: snackPos(rules, s.pos, id),
+      pos: slotPos(rules, s.pos, id),
       aimed: id === aimed,
       eating: s.task.active && s.task.id === id,
     })),
+    item: offer && {
+      id: offer,
+      pos: slotPos(rules, s.pos, 'item'),
+      aimed: aimed === 'item',
+    },
   };
 }
 
@@ -218,6 +236,8 @@ export function projectHud(state: GameState, map: GameMap, rules: Rules): HudVie
     bookUp: self.bookUp,
     writing: self.noting,
     arrests: countArrests(state),
+    item: heldItem(state, self),
+    canUseItem: canUseItem(state, self),
     canPassNote: canPassNote(state, rules, self),
     noteProgress:
       self.task.active && self.task.id === 'note' ? self.task.sec / rules.tasks.note.sec : 0,

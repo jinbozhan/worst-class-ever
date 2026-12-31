@@ -28,6 +28,7 @@ export const Pressed = {
   arrest: 8,
   drawer: 16,
   book: 32,
+  useItem: 64,
 } as const;
 
 export function idleCommand(yaw = 0): Command {

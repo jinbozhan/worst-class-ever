@@ -37,6 +37,19 @@ const SOUNDS: Partial<Record<CueKind, Tone[]>> = {
   phone: [{ freq: 900, sec: 0.03, gain: 0.12 }],
   chalkThrown: [{ filter: 900, sec: 0.18, gain: 0.8 }],
   chalkLanded: [{ filter: 2600, sec: 0.05, gain: 0.8 }],
+  itemFound: [
+    { freq: 880, sec: 0.08, gain: 0.16 },
+    { freq: 1320, sec: 0.14, gain: 0.16, delay: 0.08 },
+  ],
+  itemTaken: [{ freq: 520, to: 780, sec: 0.1, gain: 0.2 }],
+  itemUsed: [{ filter: 700, sec: 0.15, gain: 0.5 }],
+  smoked: [{ filter: 500, sec: 0.7, gain: 0.7 }],
+  peelLanded: [{ filter: 900, sec: 0.08, gain: 0.5 }],
+  darted: [{ freq: 500, to: 90, sec: 0.6, gain: 0.4 }],
+  slipped: [
+    { freq: 900, to: 200, sec: 0.25, gain: 0.35 },
+    { freq: 120, to: 50, sec: 0.2, gain: 0.9, delay: 0.25 },
+  ],
   stunned: [{ freq: 700, to: 180, sec: 0.35, gain: 0.35 }],
   taskDone: [
     { freq: 660, sec: 0.1, gain: 0.18 },

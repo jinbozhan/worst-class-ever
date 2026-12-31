@@ -28,6 +28,7 @@ const BINDINGS: Record<'prankster' | 'teacher', Bindings> = {
       KeyR: { pressed: Pressed.drawer },
       KeyB: { pressed: Pressed.book },
       KeyG: { held: Held.passNote },
+      KeyQ: { pressed: Pressed.useItem },
     },
     left: { held: Held.interact },
     // 坐着记笔记，趴着探头，由规则按姿态取用

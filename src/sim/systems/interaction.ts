@@ -1,14 +1,16 @@
 import { has, Held } from '../../core/command.ts';
-import type { SnackId } from '../../core/observation.ts';
+import type { ItemId, SnackId } from '../../core/observation.ts';
 import { distance2d } from '../../core/vec.ts';
 import { commandFor, type StepContext } from '../context.ts';
 import type { GameMap } from '../map/classroom.ts';
 import type { Rules } from '../rules.ts';
 import type { GameState, Student, TaskId } from '../state.ts';
-import { aimedSnack } from './desk.ts';
+import { aimedSlot } from './desk.ts';
+import { offeredItem, takeItem } from './items.ts';
 
 export type Interaction =
   | { kind: 'rescue'; mate: string; progress: number }
+  | { kind: 'item'; item: ItemId; progress: number }
   | { kind: 'task'; task: TaskId; progress: number };
 
 /** 学生此刻按住 E 会做什么。规则与界面提示共用，保证两者一致。 */
@@ -24,7 +26,10 @@ export function resolveInteraction(
   if (mate?.status.kind === 'detained') {
     return { kind: 'rescue', mate: mate.id, progress: mate.status.rescue };
   }
-  const task = taskFor(state, map, rules, s);
+  const offer = offeredItem(state, s);
+  const slot = aimedSlot(rules, s, offer !== null);
+  if (offer && slot === 'item') return { kind: 'item', item: offer, progress: 0 };
+  const task = slot === 'item' ? null : (slot ?? taskFor(state, map, rules, s));
   if (!task) return null;
   const progress = s.task.id === task ? s.task.sec / rules.tasks[task].sec : 0;
   return { kind: 'task', task, progress };
@@ -34,6 +39,7 @@ export function interactionSystem(ctx: StepContext): void {
   for (const s of ctx.state.students) {
     const { held } = commandFor(ctx, s.id, s.yaw);
     const target = resolveInteraction(ctx.state, ctx.map, ctx.rules, s);
+    if (target?.kind === 'item' && has(held, Held.interact)) takeItem(ctx, s);
     const task =
       has(held, Held.passNote) && canPassNote(ctx.state, ctx.rules, s)
         ? 'note'
@@ -102,7 +108,6 @@ export function canPassNote(state: GameState, rules: Rules, s: Student): boolean
 }
 
 function taskFor(state: GameState, map: GameMap, rules: Rules, s: Student): TaskId | null {
-  if (s.status.kind === 'seated') return aimedSnack(rules, s);
   if (s.status.kind !== 'free') return null;
   const near = SPOT_TASKS.find(
     ({ spot, task }) =>

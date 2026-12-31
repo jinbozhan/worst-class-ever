@@ -18,7 +18,7 @@ export const MATE: StudentBotConfig = {
 };
 
 /** 玩家当老师时的对手：会离座跑腿，也更勤快，因为没有真人带队。 */
-export const RIVAL: StudentBotConfig = { ...MATE, restSec: 58, errands: true };
+export const RIVAL: StudentBotConfig = { ...MATE, restSec: 54, errands: true };
 
 const FOCUSED = {
   ...BODY,

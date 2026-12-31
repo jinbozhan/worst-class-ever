@@ -4,7 +4,7 @@ import { angleDelta } from '../../core/vec.ts';
 import type { StepContext } from '../context.ts';
 import type { Rules } from '../rules.ts';
 import type { FidgetId, Student } from '../state.ts';
-import { snackLook } from './desk.ts';
+import { slotLook } from './desk.ts';
 
 const FIDGETS: readonly FidgetId[] = ['drink', 'sip', 'raiseHand', 'bend', 'whisper', 'drawer'];
 /** 要开抽屉的动作，以及看向抽屉里的哪一处 */
@@ -33,7 +33,7 @@ export function fidgetSystem({ state, rules, commands, dt }: StepContext): void 
     }
     const look = s.fidget.id && LOOK[s.fidget.id];
     if (look) {
-      s.yaw += angleDelta(s.yaw, snackLook(rules, s.pos, look).yaw) * Math.min(1, TURN_RATE * dt);
+      s.yaw += angleDelta(s.yaw, slotLook(rules, s.pos, look).yaw) * Math.min(1, TURN_RATE * dt);
     }
     s.noting = s.studious && !s.fidget.id;
   }

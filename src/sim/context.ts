@@ -1,4 +1,5 @@
 import { idleCommand, type Command } from '../core/command.ts';
+import type { ItemId } from '../core/observation.ts';
 import type { Vec3 } from '../core/vec.ts';
 import type { GameMap } from './map/classroom.ts';
 import type { Rules } from './rules.ts';
@@ -12,6 +13,13 @@ export type SimEvent =
   | { type: 'standBlocked'; student: string }
   | { type: 'chalkThrown'; pos: Vec3 }
   | { type: 'chalkLanded'; pos: Vec3 }
+  | { type: 'itemFound'; student: string; item: ItemId }
+  | { type: 'itemTaken'; student: string; item: ItemId }
+  | { type: 'itemUsed'; student: string; item: ItemId; pos: Vec3 }
+  | { type: 'smoked'; pos: Vec3 }
+  | { type: 'peelLanded'; pos: Vec3 }
+  | { type: 'darted'; pos: Vec3 }
+  | { type: 'slipped'; pos: Vec3 }
   | { type: 'stunned'; student: string }
   | { type: 'arrested'; student: string }
   | { type: 'misjudged'; student: string }

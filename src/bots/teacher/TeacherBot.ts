@@ -1,4 +1,4 @@
-import { Held, Pressed, type Command } from '../../core/command.ts';
+import { Held, idleCommand, Pressed, type Command } from '../../core/command.ts';
 import type { NavGrid } from '../../core/nav.ts';
 import type { TeacherObservation } from '../../core/observation.ts';
 import { chance, range, type RngState } from '../../core/rng.ts';
@@ -52,7 +52,12 @@ export class TeacherBot {
   decide(obs: TeacherObservation, dt: number): Command {
     this.modeSec += dt;
     this.sinceBoard += dt;
-    if (!obs.self.stunned) this.transition(obs, dt);
+    if (obs.self.stunned) {
+      const { yaw } = obs.self;
+      // 站着不动，寻路才不会误以为卡住
+      return { ...idleCommand(), ...this.nav.look(yaw, yaw, dt) };
+    }
+    this.transition(obs, dt);
     return this.act(obs, dt);
   }
 

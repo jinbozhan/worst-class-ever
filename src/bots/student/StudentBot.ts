@@ -3,6 +3,7 @@ import type { NavGrid } from '../../core/nav.ts';
 import type { PranksterObservation } from '../../core/observation.ts';
 import { chance, next, range, type RngState } from '../../core/rng.ts';
 import { angleDelta, distance2d } from '../../core/vec.ts';
+import { aimItem } from './aimItem.ts';
 import { Navigator } from '../navigator.ts';
 
 export interface StudentBotConfig {
@@ -48,6 +49,8 @@ const CHIPS_QUIET = 5.6;
 /** 视角对准到这个程度才开吃 */
 const AIMED = 0.05;
 const TURN_RATE = 6;
+/** 被盯着且老师在这个距离内，才舍得用道具 */
+const ITEM_RANGE = [2, 7] as const;
 /** 躲在桌底得手后少歇一会，否则老师一直盯着就能赢 */
 const HIDDEN_REST = 0.2;
 const FREE_BODIES: readonly string[] = ['seated', 'standing', 'crawling'];
@@ -162,6 +165,8 @@ export class StudentBot {
   private sit(obs: PranksterObservation, dt: number): Command {
     this.hiding = false;
     this.watched = obs.exposed ? this.watched + dt : 0;
+    const using = this.useItem(obs, dt);
+    if (using) return using;
     if (this.watched >= this.cfg.hideAfterSec && this.isFar(obs)) {
       this.watched = 0;
       this.hiding = true;
@@ -191,11 +196,26 @@ export class StudentBot {
       this.opened = true;
       return press(Pressed.drawer);
     }
+    const ready = this.turnTo(obs.self.offer ?? snack, dt);
+    return { ...hold(ready ? Held.interact : 0), ...this.look };
+  }
+
+  /** 手里有道具、又被老师盯着时用掉。 */
+  private useItem({ self, teacher, exposed }: PranksterObservation, dt: number): Command | null {
+    const dist = distance2d(self.pos, teacher.pos);
+    if (!self.item || !exposed || self.pose.drawerOpen) return null;
+    if (dist < ITEM_RANGE[0] || dist > ITEM_RANGE[1]) return null;
+    const ready = this.turnTo(aimItem(self.item, self.pos, teacher), dt);
+    return { ...(ready ? press(Pressed.useItem) : idleCommand()), ...this.look };
+  }
+
+  /** 转向目标，返回是否已对准。 */
+  private turnTo(goal: { yaw: number; pitch: number }, dt: number): boolean {
     const turn = Math.min(1, TURN_RATE * dt);
-    this.look.yaw += angleDelta(this.look.yaw, snack.yaw) * turn;
-    this.look.pitch += (snack.pitch - this.look.pitch) * turn;
-    const off = Math.hypot(this.look.yaw - snack.yaw, this.look.pitch - snack.pitch);
-    return { ...hold(off < AIMED ? Held.interact : 0), ...this.look };
+    this.look.yaw += angleDelta(this.look.yaw, goal.yaw) * turn;
+    this.look.pitch += (goal.pitch - this.look.pitch) * turn;
+    const off = Math.hypot(angleDelta(this.look.yaw, goal.yaw), this.look.pitch - goal.pitch);
+    return off < AIMED;
   }
 
   /** 选定后不再换，直到吃完；挑的时候避开会被听见的。 */

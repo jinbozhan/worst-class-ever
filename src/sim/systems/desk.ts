@@ -6,6 +6,9 @@ import type { GameMap } from '../map/classroom.ts';
 import type { Rules } from '../rules.ts';
 import type { GameState, Student } from '../state.ts';
 
+/** 抽屉里能对准的一处 */
+export type DrawerSlot = SnackId | 'item';
+
 export const SNACKS: readonly SnackId[] = ['chips', 'cola', 'burger'];
 
 export function refillSystem({ state, dt }: StepContext): void {
@@ -14,26 +17,26 @@ export function refillSystem({ state, dt }: StepContext): void {
   }
 }
 
-export function snackPos(rules: Rules, seat: Vec3, id: SnackId): Vec3 {
-  const at = rules.desk.snackAt[id];
+export function slotPos(rules: Rules, seat: Vec3, id: DrawerSlot): Vec3 {
+  const at = rules.desk.slotAt[id];
   return { x: seat.x + at.x, y: seat.y + at.y, z: seat.z + at.z };
 }
 
-/** 坐着的人看向某种零食所需的视角。 */
-export function snackLook(rules: Rules, seat: Vec3, id: SnackId): { yaw: number; pitch: number } {
+/** 坐着的人看向抽屉里某处所需的视角。 */
+export function slotLook(rules: Rules, seat: Vec3, id: DrawerSlot): { yaw: number; pitch: number } {
   const eye = { ...seat, y: seat.y + rules.heights.seatedHead };
-  const at = snackPos(rules, seat, id);
+  const at = slotPos(rules, seat, id);
   return { yaw: yawTo(eye, at), pitch: pitchTo(eye, at) };
 }
 
-/** 准星对着的零食。规则、描边与提示共用。 */
-export function aimedSnack(rules: Rules, s: Student): SnackId | null {
+/** 准星对着的零食或道具。规则、描边与提示共用。 */
+export function aimedSlot(rules: Rules, s: Student, hasItem = false): DrawerSlot | null {
   if (s.status.kind !== 'seated' || !s.drawerOpen) return null;
-  let best: SnackId | null = null;
+  let best: DrawerSlot | null = null;
   let bestOff = rules.desk.aimTolerance;
-  for (const id of SNACKS) {
-    if (s.refill[id] > 0) continue;
-    const look = snackLook(rules, s.pos, id);
+  const snacks = SNACKS.filter((id) => s.refill[id] <= 0);
+  for (const id of [...snacks, ...(hasItem ? (['item'] as const) : [])]) {
+    const look = slotLook(rules, s.pos, id);
     const across = angleDelta(s.yaw, look.yaw) * Math.cos(look.pitch);
     const off = Math.hypot(across, s.pitch - look.pitch);
     if (off <= bestOff) [best, bestOff] = [id, off];

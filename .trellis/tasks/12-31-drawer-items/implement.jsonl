@@ -1,0 +1,3 @@
+{"file": ".trellis/spec/game/architecture.md", "reason": "分层与代码位置"}
+{"file": ".trellis/spec/game/coding.md", "reason": "编码规范"}
+{"file": ".trellis/spec/game/testing.md", "reason": "测试规范"}

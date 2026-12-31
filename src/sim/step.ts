@@ -8,6 +8,7 @@ import { refillSystem } from './systems/desk.ts';
 import { detentionSystem } from './systems/detention.ts';
 import { doorSystem } from './systems/doors.ts';
 import { fidgetSystem } from './systems/fidget.ts';
+import { itemSystem } from './systems/items.ts';
 import { interactionSystem } from './systems/interaction.ts';
 import { movementSystem } from './systems/movement.ts';
 import { outcomeSystem } from './systems/outcome.ts';
@@ -24,6 +25,7 @@ const SYSTEMS: readonly ((ctx: StepContext) => void)[] = [
   movementSystem,
   interactionSystem,
   teacherActionsSystem,
+  itemSystem,
   projectileSystem,
   fidgetSystem,
   doorSystem,

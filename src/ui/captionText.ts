@@ -14,6 +14,11 @@ const SOUNDS: Partial<Record<SoundKind, string>> = {
   door: '开门声',
   chalkThrown: '扔粉笔声',
   chalkLanded: '粉笔落地声',
+  itemUsed: '扔东西的声音',
+  smoked: '烟雾散开声',
+  peelLanded: '香蕉皮落地声',
+  darted: '老师打了个哈欠',
+  slipped: '老师滑倒声',
 };
 
 const ARROWS: Record<Direction, string> = {

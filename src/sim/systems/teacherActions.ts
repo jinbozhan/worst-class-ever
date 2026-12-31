@@ -54,7 +54,12 @@ function throwChalk(ctx: StepContext, cmd: Command): void {
   t.stamina -= chalk.cost;
   const pos = { ...t.pos, y: t.pos.y + ctx.rules.heights.teacherEye };
   const { speed, range } = chalk;
-  ctx.state.projectiles.push({ pos, vel: aimVelocity(cmd, speed), left: range / speed });
+  ctx.state.projectiles.push({
+    kind: 'chalk',
+    pos,
+    vel: aimVelocity(cmd, speed),
+    left: range / speed,
+  });
   ctx.events.push({ type: 'chalkThrown', pos: { ...pos } });
 }
 

@@ -1,4 +1,4 @@
-import type { SnackId, TeacherMotion } from '../core/observation.ts';
+import type { ItemId, SnackId, TeacherMotion } from '../core/observation.ts';
 import { chance, deriveRng, next, range, type RngState } from '../core/rng.ts';
 import type { Vec3 } from '../core/vec.ts';
 import { floorHeight, type GameMap } from './map/classroom.ts';
@@ -62,9 +62,24 @@ export interface Teacher {
 }
 
 export interface Projectile {
+  kind: 'chalk' | ItemId;
   pos: Vec3;
   vel: Vec3;
   /** 剩余飞行秒数 */
+  left: number;
+}
+
+/** 玩家的道具，最多一件：在抽屉里等着拿，或在手里。 */
+export interface Items {
+  rng: RngState;
+  /** 还要多久才能再抽 */
+  waitSec: number;
+  slot: { kind: 'empty' } | { kind: 'drawer' | 'hand'; item: ItemId };
+}
+
+/** 留在场上的烟雾或香蕉皮 */
+export interface Lingering {
+  pos: Vec3;
   left: number;
 }
 
@@ -87,6 +102,9 @@ export interface GameState {
   teacher: Teacher;
   students: Student[];
   projectiles: Projectile[];
+  items: Items;
+  smokes: Lingering[];
+  peels: Lingering[];
   noteCooldown: number;
   doors: { open: boolean; idleSec: number }[];
 }
@@ -133,6 +151,9 @@ export function createState(map: GameMap, rules: Rules, seed: number, side: Side
       ),
     ),
     projectiles: [],
+    items: { rng: deriveRng(seed, 'items'), waitSec: 0, slot: { kind: 'empty' } },
+    smokes: [],
+    peels: [],
     noteCooldown: 0,
     doors: map.doors.map(() => ({ open: false, idleSec: 0 })),
   };
