@@ -110,7 +110,7 @@ export class SceneRenderer {
     this.camera.rotation.set(look.pitch, look.yaw, 0);
     this.teacher.root.visible = next.self.id !== TEACHER;
     this.desks.update(next, this.camera, timeSec);
-    this.items.update(next, timeSec);
+    this.items.update(next, this.camera, timeSec);
     this.renderer.render(this.scene, this.camera);
   }
 

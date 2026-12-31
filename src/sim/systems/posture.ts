@@ -4,7 +4,7 @@ import { distance2d } from '../../core/vec.ts';
 import { commandFor, interrupt, type StepContext } from '../context.ts';
 import type { Seat } from '../map/classroom.ts';
 import type { Student } from '../state.ts';
-import { rollItem } from './items.ts';
+import { restock } from './items.ts';
 
 export function postureSystem(ctx: StepContext): void {
   for (const s of ctx.state.students) {
@@ -14,7 +14,7 @@ export function postureSystem(ctx: StepContext): void {
     if (s.status.kind !== 'seated') continue;
     if (has(pressed, Pressed.drawer)) {
       s.drawerOpen = !s.drawerOpen;
-      if (s.drawerOpen) rollItem(ctx, s);
+      if (s.drawerOpen) restock(ctx, s);
     }
     if (has(pressed, Pressed.book)) s.bookUp = !s.bookUp;
   }

@@ -9,10 +9,12 @@ const TASKS = {
   chips: { sec: 1.6, score: 2, soundEverySec: 1, loudness: 75, radius: 5.5 },
   cola: { sec: 2.4, score: 3, soundEverySec: 1, loudness: 60, radius: 5 },
   burger: { sec: 4, score: 6, soundEverySec: 1, loudness: 45, radius: 3.5 },
+  /** 分数随泡泡变大越涨越快；吹满会爆，响声见 gum.pop */
+  gum: { sec: 5, score: 20, soundEverySec: 1, loudness: 30, radius: 2.5 },
   phone: { sec: 5, score: 4, soundEverySec: 2, loudness: 45, radius: 3.5 },
   note: { sec: 2, score: 5, soundEverySec: 2, loudness: 45, radius: 4 },
   graffiti: { sec: 4, score: 10, soundEverySec: 1, loudness: 60, radius: 5 },
-  confiscated: { sec: 5, score: 15, soundEverySec: 1, loudness: 45, radius: 3.5 },
+  confiscated: { sec: 5, score: 25, soundEverySec: 1, loudness: 45, radius: 3.5 },
 };
 
 const BASE = {
@@ -47,7 +49,6 @@ const BASE = {
   spotRange: { graffiti: 1, confiscated: 1.2 },
   /** 相对座位的位置：-z 朝黑板，+x 为右手边 */
   desk: {
-    refillSec: 60,
     slotAt: {
       chips: { x: 0.55, y: 0.7, z: -0.5 },
       cola: { x: 0.55, y: 0.7, z: -0.3 },
@@ -61,9 +62,9 @@ const BASE = {
   },
   /** 只有玩家扮演的学生能抽到 */
   items: {
-    dropProb: 0.25,
-    /** 防止反复开关抽屉刷道具 */
-    rollEverySec: 30,
+    /** 每次开抽屉出现的概率，其余只有零食 */
+    gumProb: 0.3,
+    dropProb: 0.35,
     /** 使用时被老师看见所加的怀疑 */
     seenSuspicion: 40,
     gravity: 9.8,
@@ -71,6 +72,11 @@ const BASE = {
     smoke: { radius: 2.2, sec: 6 },
     dart: { stunSec: 4 },
     banana: { radius: 0.45, sec: 30, stunSec: 2.5 },
+  },
+  gum: {
+    /** 吹了不到这么久就松手，不算用掉 */
+    minSec: 0.4,
+    pop: { loudness: 80, radius: 9 },
   },
   door: { range: 1.2, closeSec: 2, sound: { loudness: 35, radius: 4 } },
   teacher: {

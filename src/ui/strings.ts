@@ -92,6 +92,7 @@ export const TASK_LABELS: Record<TaskId, string> = {
   chips: '偷吃薯片',
   cola: '偷喝可乐',
   burger: '偷吃汉堡',
+  gum: '吹泡泡糖',
   phone: '玩手机',
   note: '传纸条',
   graffiti: '偷画黑板',
@@ -139,11 +140,12 @@ export function noticeFor(cue: Cue, side: Side): string | null {
   if (side === 'teacher') return teacherNotice(cue);
   if (cue.kind === 'arrested' && !cue.mine) return '有同学被抓了，去罚站区救人！';
   if (cue.kind === 'darted') return '射中了，老师动不了！';
+  if (cue.kind === 'gumPop') return '啪！泡泡爆了，小心老师听到';
   if (cue.kind === 'slipped') return '老师踩到香蕉皮，滑倒了！';
   if (!cue.mine) return null;
   switch (cue.kind) {
-    case 'itemFound':
-      return '抽屉里有道具！对准它拿走';
+    case 'offerFound':
+      return '抽屉里有好东西！对准看看';
     case 'taskDone':
       return '得手了！';
     case 'standBlocked':

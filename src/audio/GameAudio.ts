@@ -27,6 +27,11 @@ const SOUNDS: Partial<Record<CueKind, Tone[]>> = {
     { freq: 190, to: 320, sec: 0.09, gain: 0.3, delay: 0.16 },
   ],
   burger: [{ filter: 700, sec: 0.09, gain: 0.22 }],
+  gum: [{ freq: 300, to: 420, sec: 0.25, gain: 0.12 }],
+  gumPop: [
+    { filter: 2200, sec: 0.07, gain: 1 },
+    { freq: 420, to: 90, sec: 0.12, gain: 0.6 },
+  ],
   graffiti: [{ filter: 3400, sec: 0.14, gain: 0.35 }],
   confiscated: [{ filter: 5000, sec: 0.12, gain: 0.25 }],
   note: [{ filter: 4200, sec: 0.1, gain: 0.3 }],
@@ -37,7 +42,7 @@ const SOUNDS: Partial<Record<CueKind, Tone[]>> = {
   phone: [{ freq: 900, sec: 0.03, gain: 0.12 }],
   chalkThrown: [{ filter: 900, sec: 0.18, gain: 0.8 }],
   chalkLanded: [{ filter: 2600, sec: 0.05, gain: 0.8 }],
-  itemFound: [
+  offerFound: [
     { freq: 880, sec: 0.08, gain: 0.16 },
     { freq: 1320, sec: 0.14, gain: 0.16, delay: 0.08 },
   ],

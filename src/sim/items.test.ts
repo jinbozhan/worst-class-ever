@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { Held, Pressed } from '../core/command.ts';
 import type { ItemId } from '../core/observation.ts';
 import { distance2d, pitchTo, yawTo } from '../core/vec.ts';
-import { deriveRng } from '../core/rng.ts';
 import { aimedSlot, SNACKS, slotLook } from './systems/desk.ts';
 import { createSight } from './systems/perception.ts';
 import { createScene } from './testing.ts';
@@ -12,71 +11,69 @@ const AWAY = { yaw: 0 };
 const WATCHING = { yaw: Math.PI };
 const USE = { pressed: Pressed.useItem };
 
-function give({ state }: Scene, item: ItemId, kind: 'drawer' | 'hand' = 'hand') {
-  state.items.slot = { kind, item };
+function give({ state }: Scene, item: ItemId) {
+  state.items.hand = item;
 }
 
-/** 反复开关抽屉，返回出现道具的次数；出现就清空，以便再抽。 */
-function openTimes(scene: Scene, times: number, gapSec: number, id = 's13'): number {
-  let found = 0;
+/** 反复打开抽屉，数每种惊喜出现几次；出现就清空，以便再抽。 */
+function openTimes(scene: Scene, times: number, id = 's13'): Map<string, number> {
+  const found = new Map<string, number>();
   for (let i = 0; i < times; i++) {
-    const events = scene.run(1 / 60, { [id]: { pressed: Pressed.drawer }, teacher: AWAY });
-    found += events.filter((e) => e.type === 'itemFound').length;
-    scene.state.items.slot = { kind: 'empty' };
+    for (const e of scene.run(1 / 60, { [id]: { pressed: Pressed.drawer }, teacher: AWAY })) {
+      if (e.type === 'offerFound') found.set(e.offer, (found.get(e.offer) ?? 0) + 1);
+    }
+    scene.state.items.offer = null;
     scene.find(id).drawerOpen = false;
-    scene.state.timeLeft = 300;
-    scene.state.items.waitSec = Math.max(0, scene.state.items.waitSec - gapSec);
   }
   return found;
 }
 
-describe('抽屉里出现道具', () => {
-  it('大约四次出一件，三种都有机会', () => {
+describe('抽屉里出现惊喜', () => {
+  it('每次打开都可能出泡泡糖或道具，三种道具都有机会', () => {
     const scene = createScene();
-    const { dropProb, rollEverySec } = scene.rules.items;
-    const share = openTimes(scene, 400, rollEverySec) / 400;
-    expect(Math.abs(share - dropProb)).toBeLessThan(0.07);
-    const kinds = new Set<string>();
-    for (let seed = 0; seed < 60; seed++) {
-      const s = createScene();
-      s.state.items.rng = deriveRng(seed, 'items');
-      s.run(1 / 60, { s13: { pressed: Pressed.drawer } });
-      if (s.state.items.slot.kind !== 'empty') kinds.add(s.state.items.slot.item);
-    }
-    expect([...kinds].sort()).toEqual(['banana', 'dart', 'smoke']);
+    const { gumProb, dropProb } = scene.rules.items;
+    const found = openTimes(scene, 600);
+    expect([...found.keys()].sort()).toEqual(['banana', 'dart', 'gum', 'smoke']);
+    const gum = found.get('gum') ?? 0;
+    const all = [...found.values()].reduce((a, b) => a + b, 0);
+    expect(Math.abs(gum / 600 - gumProb)).toBeLessThan(0.07);
+    expect(Math.abs((all - gum) / 600 - dropProb)).toBeLessThan(0.07);
   });
 
-  it('反复开关不能刷道具', () => {
-    expect(openTimes(createScene(), 400, 0)).toBeLessThanOrEqual(1);
-  });
-
-  it('AI 同伙和当老师时都抽不到，否则老师会被一直定住', () => {
-    expect(openTimes(createScene(), 200, 30, 's16')).toBe(0);
-    expect(openTimes(createScene('teacher'), 200, 30)).toBe(0);
-  });
-
-  it('没拿走的道具关上抽屉后还在，不会因为躲老师而丢掉', () => {
+  it('手里已有道具时只出泡泡糖，否则拿不走的道具会占着位置', () => {
     const scene = createScene();
-    give(scene, 'dart', 'drawer');
+    give(scene, 'dart');
+    expect([...openTimes(scene, 200).keys()]).toEqual(['gum']);
+  });
+
+  it('AI 同伙和当老师时都没有，否则老师会被一直定住', () => {
+    expect(openTimes(createScene(), 200, 's16').size).toBe(0);
+    expect(openTimes(createScene('teacher'), 200).size).toBe(0);
+  });
+
+  it('没拿走的关上抽屉后还在，不会因为躲老师而丢掉', () => {
+    const scene = createScene();
+    scene.state.items.offer = 'dart';
     scene.player.drawerOpen = true;
     scene.run(1, { s13: { held: Held.note } });
     expect(scene.player.drawerOpen).toBe(false);
-    expect(scene.state.items.slot).toEqual({ kind: 'drawer', item: 'dart' });
+    scene.run(1 / 60, { s13: { pressed: Pressed.drawer } });
+    expect(scene.state.items.offer).toBe('dart');
   });
 
   it('对准道具才拿得到，且不会和零食混淆', () => {
     const scene = createScene();
     const { player, rules, state } = scene;
-    give(scene, 'smoke', 'drawer');
+    state.items.offer = 'smoke';
     player.drawerOpen = true;
     for (const id of [...SNACKS, 'item'] as const) {
       Object.assign(player, slotLook(rules, player.pos, id));
       expect(aimedSlot(rules, player, true)).toBe(id);
     }
     scene.run(0.1, { s13: { ...slotLook(rules, player.pos, 'chips'), held: Held.interact } });
-    expect(state.items.slot.kind).toBe('drawer');
+    expect(state.items.hand).toBeNull();
     scene.run(0.1, { s13: { ...slotLook(rules, player.pos, 'item'), held: Held.interact } });
-    expect(state.items.slot).toEqual({ kind: 'hand', item: 'smoke' });
+    expect(state.items).toMatchObject({ offer: null, hand: 'smoke' });
   });
 });
 
@@ -86,10 +83,10 @@ describe('使用道具', () => {
     give(scene, 'smoke');
     scene.player.drawerOpen = true;
     scene.run(1 / 60, { s13: USE });
-    expect(scene.state.items.slot.kind).toBe('hand');
+    expect(scene.state.items.hand).toBe('smoke');
     scene.player.drawerOpen = false;
     scene.run(1 / 60, { s13: USE });
-    expect(scene.state.items.slot.kind).toBe('empty');
+    expect(scene.state.items.hand).toBeNull();
     expect(scene.run(1, { s13: USE }).some((e) => e.type === 'itemUsed')).toBe(false);
   });
 

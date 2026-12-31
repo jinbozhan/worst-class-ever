@@ -17,6 +17,7 @@ const TASK_ACTION = {
   chips: 'handToMouth',
   cola: 'handToMouth',
   burger: 'handToMouth',
+  gum: 'handToMouth',
   phone: 'lookDown',
   graffiti: 'raiseHand',
   confiscated: 'lookDown',

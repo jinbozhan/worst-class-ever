@@ -1,4 +1,4 @@
-import type { ItemId, Pose, SnackId, TeacherMotion } from '../core/observation.ts';
+import type { ItemId, OfferId, Pose, SnackId, TeacherMotion } from '../core/observation.ts';
 import type { Box } from '../core/geometry.ts';
 import { distance2d, type Vec3 } from '../core/vec.ts';
 import type { SimEvent } from '../sim/context.ts';
@@ -19,7 +19,7 @@ import {
   type Interaction,
 } from '../sim/systems/interaction.ts';
 import { aimedSlot, SNACKS, slotLook, slotPos, standingBooks } from '../sim/systems/desk.ts';
-import { canUseItem, heldItem, offeredItem } from '../sim/systems/items.ts';
+import { canUseItem, heldItem, offerFor } from '../sim/systems/items.ts';
 import { nearestFreeSeat } from '../sim/systems/posture.ts';
 
 export type { GameMap, Interaction, ItemId, Outcome, Side, SnackId, TaskId };
@@ -68,7 +68,9 @@ export interface DrawerView {
   /** 打开后镜头该转向的方向 */
   look: { yaw: number; pitch: number };
   snacks: { id: SnackId; pos: Vec3; aimed: boolean; eating: boolean }[];
-  item: { id: ItemId; pos: Vec3; aimed: boolean } | null;
+  offer: { id: OfferId; pos: Vec3; aimed: boolean } | null;
+  /** 正在吹的泡泡大小 0–1 */
+  bubble: number | null;
 }
 
 export type HudView = StudentHudView | TeacherHudView;
@@ -176,21 +178,22 @@ export function projectWorld(state: GameState, map: GameMap, rules: Rules): Worl
 
 function drawerOf(state: GameState, s: Student, rules: Rules): DrawerView | null {
   if (!s.drawerOpen) return null;
-  const offer = offeredItem(state, s);
+  const offer = offerFor(state, s);
   const aimed = aimedSlot(rules, s, offer !== null);
   return {
     look: slotLook(rules, s.pos, 'cola'),
-    snacks: SNACKS.filter((id) => s.refill[id] <= 0).map((id) => ({
+    snacks: SNACKS.filter((id) => !s.eaten.includes(id)).map((id) => ({
       id,
       pos: slotPos(rules, s.pos, id),
       aimed: id === aimed,
       eating: s.task.active && s.task.id === id,
     })),
-    item: offer && {
+    offer: offer && {
       id: offer,
       pos: slotPos(rules, s.pos, 'item'),
       aimed: aimed === 'item',
     },
+    bubble: s.task.active && s.task.id === 'gum' ? s.task.sec / rules.tasks.gum.sec : null,
   };
 }
 
@@ -203,6 +206,7 @@ const TASK_PROP: Record<TaskId, FigureView['prop']> = {
   chips: 'chips',
   cola: 'cola',
   burger: 'burger',
+  gum: null,
   phone: 'phone',
   note: 'note',
   graffiti: null,

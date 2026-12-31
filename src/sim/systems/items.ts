@@ -1,6 +1,6 @@
 import { has, Pressed, type Command } from '../../core/command.ts';
-import type { ItemId } from '../../core/observation.ts';
-import { chance, next } from '../../core/rng.ts';
+import type { ItemId, OfferId } from '../../core/observation.ts';
+import { next } from '../../core/rng.ts';
 import { aimVelocity, distance2d } from '../../core/vec.ts';
 import { commandFor, isHittable, type StepContext } from '../context.ts';
 import { bodyPoints, eyeHeight, poseOf } from '../pose.ts';
@@ -12,7 +12,6 @@ const MAX_FLIGHT_SEC = 10;
 
 export function itemSystem(ctx: StepContext): void {
   const { state, dt } = ctx;
-  state.items.waitSec = Math.max(0, state.items.waitSec - dt);
   state.smokes = age(state.smokes, dt);
   state.peels = age(state.peels, dt);
   slip(ctx);
@@ -22,30 +21,32 @@ export function itemSystem(ctx: StepContext): void {
   if (has(cmd.pressed, Pressed.useItem)) throwItem(ctx, player, cmd);
 }
 
-/** 开抽屉时抽一次。AI 同伙不参与，否则玩家当老师时会被一直定住。 */
-export function rollItem({ state, rules, events }: StepContext, s: Student): void {
+/** 每次打开抽屉，零食补满，玩家还可能得到惊喜。没拿的惊喜会留着。 */
+export function restock({ state, rules, events }: StepContext, s: Student): void {
+  s.eaten = [];
   const { items } = state;
-  if (s.id !== state.controlled || items.slot.kind !== 'empty' || items.waitSec > 0) return;
-  items.waitSec = rules.items.rollEverySec;
-  if (!chance(items.rng, rules.items.dropProb)) return;
+  // AI 同伙没有，否则玩家当老师时会被一直定住
+  if (s.id !== state.controlled || items.offer) return;
+  const { gumProb, dropProb } = rules.items;
+  const roll = next(items.rng);
   const item = ITEMS[Math.floor(next(items.rng) * ITEMS.length)] ?? 'smoke';
-  items.slot = { kind: 'drawer', item };
-  events.push({ type: 'itemFound', student: s.id, item });
+  if (roll < gumProb) items.offer = 'gum';
+  else if (roll < gumProb + dropProb && !items.hand) items.offer = item;
+  if (items.offer) events.push({ type: 'offerFound', student: s.id, offer: items.offer });
 }
 
-/** 抽屉里等着这个人拿的道具。 */
-export function offeredItem({ items, controlled }: GameState, s: Student): ItemId | null {
-  return s.id === controlled && items.slot.kind === 'drawer' ? items.slot.item : null;
+/** 抽屉里等着这个人的道具或泡泡糖。 */
+export function offerFor({ items, controlled }: GameState, s: Student): OfferId | null {
+  return s.id === controlled ? items.offer : null;
 }
 
 export function heldItem({ items, controlled }: GameState, s: Student): ItemId | null {
-  return s.id === controlled && items.slot.kind === 'hand' ? items.slot.item : null;
+  return s.id === controlled ? items.hand : null;
 }
 
-export function takeItem({ state, events }: StepContext, s: Student): void {
-  const item = offeredItem(state, s);
-  if (!item) return;
-  state.items.slot = { kind: 'hand', item };
+export function takeItem({ state, events }: StepContext, s: Student, item: ItemId): void {
+  state.items.offer = null;
+  state.items.hand = item;
   events.push({ type: 'itemTaken', student: s.id, item });
 }
 
@@ -58,7 +59,7 @@ function throwItem(ctx: StepContext, s: Student, cmd: Command): void {
   const { state, map, rules, events } = ctx;
   const item = heldItem(state, s);
   if (!item) return;
-  state.items.slot = { kind: 'empty' };
+  state.items.hand = null;
   const pose = poseOf(s);
   const pos = { ...s.pos, y: s.pos.y + eyeHeight(pose, rules.heights) };
   const vel = aimVelocity(cmd, rules.items.speed[item]);
