@@ -176,7 +176,7 @@ export class GameSession {
   private followDrawer(): void {
     const [before, now] = [this.prev.drawer, this.next.drawer];
     if (!before && now) {
-      this.lookBefore = { yaw: this.input.yaw, pitch: this.input.pitch };
+      this.lookBefore = this.input.settled();
       this.input.glideTo(now.look);
     } else if (before && !now) this.input.glideTo(this.lookBefore);
   }

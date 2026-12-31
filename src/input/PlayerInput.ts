@@ -1,4 +1,4 @@
-import { Held, Pressed, type Command } from '../core/command.ts';
+import { has, Held, Pressed, type Command } from '../core/command.ts';
 import { angleDelta, clamp } from '../core/vec.ts';
 
 const RADIANS_PER_PIXEL = 0.0022;
@@ -107,6 +107,7 @@ export class PlayerInput {
   /** 取出这一步的命令；“按下”只生效一次。 */
   take(): Command {
     this.glide();
+    if (has(this.pressed, Pressed.drawer)) this.freeHands();
     const axis = (plus: string, minus: string) =>
       Number(this.keys.has(plus)) - Number(this.keys.has(minus));
     let { held } = this.touch;
@@ -124,7 +125,12 @@ export class PlayerInput {
     return command;
   }
 
-  /** 平滑转向某处；玩家自己一动视角就停。 */
+  /** 自动转头结束后会看向哪里；没在转就是当前视角。 */
+  settled(): { yaw: number; pitch: number } {
+    return this.goal ?? { yaw: this.yaw, pitch: this.pitch };
+  }
+
+  /** 平滑转向某处；途中玩家移动视角会叠加上去。 */
   glideTo(goal: { yaw: number; pitch: number }): void {
     this.goal = goal;
   }
@@ -238,6 +244,13 @@ export class PlayerInput {
     window.addEventListener('pointercancel', end, { signal });
   }
 
+  /** 写字和传纸条会关抽屉，还按着就要松开重按，否则抽屉一开就被关上。 */
+  private freeHands(): void {
+    this.buttons.delete(this.bindings.right);
+    this.keys.delete('KeyG');
+    this.touch.held &= ~(Held.note | Held.passNote);
+  }
+
   private glide(): void {
     const { goal } = this;
     if (!goal) return;
@@ -249,10 +262,14 @@ export class PlayerInput {
   }
 
   private turn(dx: number, dy: number, radiansPerPixel: number): void {
-    this.goal = null;
     const rate = radiansPerPixel * this.sensitivity;
-    this.yaw -= dx * rate;
-    this.pitch = clamp(this.pitch - dy * rate, -MAX_PITCH, MAX_PITCH);
+    const turned = ({ yaw, pitch }: { yaw: number; pitch: number }) => ({
+      yaw: yaw - dx * rate,
+      pitch: clamp(pitch - dy * rate, -MAX_PITCH, MAX_PITCH),
+    });
+    Object.assign(this, turned(this));
+    // 不取消自动转头：手轻微一动就停，会看不到刚打开的抽屉
+    if (this.goal) this.goal = turned(this.goal);
   }
 
   private isLocked(): boolean {
