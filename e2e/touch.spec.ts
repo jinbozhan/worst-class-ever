@@ -94,7 +94,7 @@ for (const side of ['学生', '老师'] as const) {
 
 test('手机上：拖动对准道具，按大按钮拿走，再点按钮使用', async ({ page }) => {
   // 这个种子第一次开抽屉就有麻醉针
-  await page.goto('/?seed=193&duration=60');
+  await page.goto('/?seed=1182&duration=60');
   await page.getByRole('button', { name: '开始上课' }).tap();
   await page.getByRole('button', { name: '打开抽屉' }).tap();
   await expect(page.getByRole('button', { name: '偷喝可乐' })).toBeVisible();

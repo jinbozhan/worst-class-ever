@@ -9,8 +9,8 @@ test('抽屉里出现道具：对准拿走，关上抽屉后按 Q 使用', async
   await page.addInitScript(() => {
     HTMLElement.prototype.requestPointerLock = () => Promise.reject(new Error('denied'));
   });
-  // 这个种子第一次开抽屉就有麻醉针
-  await page.goto('/?seed=193&duration=60');
+  // 这个种子第一次开抽屉就有麻醉针，且老师一时不会来抓
+  await page.goto('/?seed=1182&duration=60');
   await page.getByRole('button', { name: '开始上课' }).click();
   await expect(page.getByTestId('time')).not.toHaveText('1:00', { timeout: 15_000 });
   await expect(page.getByTestId('action-item')).toBeHidden();
@@ -43,7 +43,7 @@ test('抽屉里有泡泡糖：按住吹大，边吹边得分，松手收下', as
     HTMLElement.prototype.requestPointerLock = () => Promise.reject(new Error('denied'));
   });
   // 这个种子第一次开抽屉就有泡泡糖，且老师一时不会撞见
-  await page.goto('/?seed=155&duration=60');
+  await page.goto('/?seed=1383&duration=60');
   await page.getByRole('button', { name: '开始上课' }).click();
   await expect(page.getByTestId('time')).not.toHaveText('1:00', { timeout: 15_000 });
   await page.keyboard.press('KeyR');
@@ -60,5 +60,5 @@ test('抽屉里有泡泡糖：按住吹大，边吹边得分，松手收下', as
     .toBeGreaterThan(4);
   await page.screenshot({ path: 'test-results/gum-bubble.png' });
   await page.mouse.up();
-  await expect(page.getByTestId('action-main')).not.toContainText('吹泡泡糖');
+  await expect(page.getByTestId('action-main').getByText('吹泡泡糖')).toBeHidden();
 });
