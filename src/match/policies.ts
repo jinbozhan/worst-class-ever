@@ -23,10 +23,11 @@ export function createPolicy(name: PolicyName, nav: NavGrid, rng: RngState): Pol
 
 /** 不看老师，抽屉里有什么就吃什么。 */
 function eatNonstop({ self }: PranksterObservation): Command {
-  if (self.pose.body === 'seated' && !self.pose.drawerOpen) {
+  const snack = self.snacks.find((s) => s.ready);
+  // 吃光了就关上再开
+  if (self.pose.body === 'seated' && (!self.pose.drawerOpen || !snack)) {
     return { ...idleCommand(), pressed: Pressed.drawer };
   }
-  const snack = self.snacks.find((s) => s.ready);
   const { yaw, pitch } = snack ?? idleCommand();
   return { ...idleCommand(yaw), pitch, held: Held.interact };
 }

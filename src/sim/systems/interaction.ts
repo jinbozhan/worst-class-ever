@@ -5,8 +5,9 @@ import { commandFor, type StepContext } from '../context.ts';
 import type { GameMap } from '../map/classroom.ts';
 import type { Rules } from '../rules.ts';
 import type { GameState, Student, TaskId } from '../state.ts';
-import { aimedSlot } from './desk.ts';
-import { offeredItem, takeItem } from './items.ts';
+import { aimedSlot, SNACKS } from './desk.ts';
+import { blowGum, finishGum, isBlowing } from './gum.ts';
+import { offerFor, takeItem } from './items.ts';
 
 export type Interaction =
   | { kind: 'rescue'; mate: string; progress: number }
@@ -26,10 +27,12 @@ export function resolveInteraction(
   if (mate?.status.kind === 'detained') {
     return { kind: 'rescue', mate: mate.id, progress: mate.status.rescue };
   }
-  const offer = offeredItem(state, s);
-  const slot = aimedSlot(rules, s, offer !== null);
-  if (offer && slot === 'item') return { kind: 'item', item: offer, progress: 0 };
-  const task = slot === 'item' ? null : (slot ?? taskFor(state, map, rules, s));
+  const offer = offerFor(state, s);
+  const slot = isBlowing(s) ? 'item' : aimedSlot(rules, s, offer !== null);
+  if (offer && offer !== 'gum' && slot === 'item') {
+    return { kind: 'item', item: offer, progress: 0 };
+  }
+  const task = slot === 'item' ? 'gum' : (slot ?? taskFor(state, map, rules, s));
   if (!task) return null;
   const progress = s.task.id === task ? s.task.sec / rules.tasks[task].sec : 0;
   return { kind: 'task', task, progress };
@@ -39,13 +42,14 @@ export function interactionSystem(ctx: StepContext): void {
   for (const s of ctx.state.students) {
     const { held } = commandFor(ctx, s.id, s.yaw);
     const target = resolveInteraction(ctx.state, ctx.map, ctx.rules, s);
-    if (target?.kind === 'item' && has(held, Held.interact)) takeItem(ctx, s);
+    if (target?.kind === 'item' && has(held, Held.interact)) takeItem(ctx, s, target.item);
     const task =
       has(held, Held.passNote) && canPassNote(ctx.state, ctx.rules, s)
         ? 'note'
         : target?.kind === 'task' && has(held, Held.interact)
           ? target.task
           : null;
+    if (s.task.id === 'gum' && s.task.sec > 0 && task !== 'gum') finishGum(ctx, s);
     const working = task !== null;
     s.task.active = working;
     const noting = !working && s.status.kind === 'seated' && has(held, Held.note);
@@ -53,7 +57,8 @@ export function interactionSystem(ctx: StepContext): void {
     if (noting || task === 'note') s.drawerOpen = false;
     s.noting = noting;
     s.peeking = !working && isCrawling(s) && has(held, Held.peek);
-    if (task) work(ctx, s, task);
+    if (task === 'gum') blowGum(ctx, s);
+    else if (task) work(ctx, s, task);
   }
 }
 
@@ -72,8 +77,12 @@ function work(ctx: StepContext, s: Student, id: TaskId): void {
   s.points += rule.score;
   ctx.state.tasksDone[id] += 1;
   if (id === 'note') ctx.state.noteCooldown = ctx.rules.note.cooldownSec;
-  if (id in s.refill) s.refill[id as SnackId] = ctx.rules.desk.refillSec;
+  if (isSnack(id)) s.eaten.push(id);
   ctx.events.push({ type: 'taskDone', student: s.id, task: id, score: rule.score });
+}
+
+function isSnack(id: TaskId): id is SnackId {
+  return SNACKS.some((snack) => snack === id);
 }
 
 function mateToRescue(state: GameState, rules: Rules, s: Student): Student | undefined {

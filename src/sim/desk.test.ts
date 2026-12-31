@@ -38,14 +38,19 @@ describe('抽屉与零食', () => {
     expect(aimedSlot(rules, player)).toBeNull();
   });
 
-  it('吃掉的零食要等补货，不能一直吃同一种', () => {
+  it('吃掉的零食要重新打开抽屉才补满，每次打开都不会是空的', () => {
     const scene = createScene();
-    const { player, rules } = scene;
+    const { player, state } = scene;
     player.drawerOpen = true;
     scene.run(20, { s13: eat(scene, 'chips'), teacher: AWAY });
-    expect(scene.state.tasksDone.chips).toBe(1);
-    scene.run(rules.desk.refillSec, { s13: eat(scene, 'chips'), teacher: AWAY });
-    expect(scene.state.tasksDone.chips).toBe(2);
+    expect(state.tasksDone.chips).toBe(1);
+    for (const id of SNACKS) {
+      player.eaten = [...SNACKS];
+      player.drawerOpen = false;
+      scene.run(1 / 60, { s13: { pressed: Pressed.drawer }, teacher: AWAY });
+      Object.assign(player, slotLook(scene.rules, player.pos, id));
+      expect(aimedSlot(scene.rules, player)).toBe(id);
+    }
   });
 
   it('松手保留进度，换一种零食从头开始', () => {

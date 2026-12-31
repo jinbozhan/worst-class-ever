@@ -7,6 +7,8 @@ const SOUNDS: Partial<Record<SoundKind, string>> = {
   chips: '咔嚓咔嚓的薯片声',
   cola: '喝饮料的声音',
   burger: '嚼东西的声音',
+  gum: '吹泡泡声',
+  gumPop: '啪！泡泡爆了',
   graffiti: '有人在黑板上画画',
   confiscated: '翻零食袋的声音',
   note: '纸条声',

@@ -1,4 +1,4 @@
-import type { ItemId, SnackId, TeacherMotion } from '../core/observation.ts';
+import type { ItemId, OfferId, SnackId, TeacherMotion } from '../core/observation.ts';
 import { chance, deriveRng, next, range, type RngState } from '../core/rng.ts';
 import type { Vec3 } from '../core/vec.ts';
 import { floorHeight, type GameMap } from './map/classroom.ts';
@@ -32,8 +32,8 @@ export interface Student {
   drawerOpen: boolean;
   /** 立在自己座位上；人离开后书仍立着 */
   bookUp: boolean;
-  /** 吃掉的零食还要多久补上 */
-  refill: Record<SnackId, number>;
+  /** 吃掉的零食，下次开抽屉时补上 */
+  eaten: SnackId[];
   peeking: boolean;
   /** 无辜动作：正在做的，或距下一次的秒数 */
   fidget: { id: FidgetId | null; left: number };
@@ -69,12 +69,11 @@ export interface Projectile {
   left: number;
 }
 
-/** 玩家的道具，最多一件：在抽屉里等着拿，或在手里。 */
+/** 玩家抽屉里的惊喜，和手里的道具，各最多一件。 */
 export interface Items {
   rng: RngState;
-  /** 还要多久才能再抽 */
-  waitSec: number;
-  slot: { kind: 'empty' } | { kind: 'drawer' | 'hand'; item: ItemId };
+  offer: OfferId | null;
+  hand: ItemId | null;
 }
 
 /** 留在场上的烟雾或香蕉皮 */
@@ -123,7 +122,16 @@ export function createState(map: GameMap, rules: Rules, seed: number, side: Side
     step: 0,
     timeLeft: rules.match.durationSec,
     score: 0,
-    tasksDone: { chips: 0, cola: 0, burger: 0, phone: 0, note: 0, graffiti: 0, confiscated: 0 },
+    tasksDone: {
+      chips: 0,
+      cola: 0,
+      burger: 0,
+      gum: 0,
+      phone: 0,
+      note: 0,
+      graffiti: 0,
+      confiscated: 0,
+    },
     outcome: null,
     controlled: side === 'teacher' ? TEACHER_ID : studentId(own.index),
     allCaughtSec: 0,
@@ -151,7 +159,7 @@ export function createState(map: GameMap, rules: Rules, seed: number, side: Side
       ),
     ),
     projectiles: [],
-    items: { rng: deriveRng(seed, 'items'), waitSec: 0, slot: { kind: 'empty' } },
+    items: { rng: deriveRng(seed, 'items'), offer: null, hand: null },
     smokes: [],
     peels: [],
     noteCooldown: 0,
@@ -194,7 +202,7 @@ function createStudent(
     noting: false,
     drawerOpen: false,
     bookUp,
-    refill: { chips: 0, cola: 0, burger: 0 },
+    eaten: [],
     peeking: false,
     fidget: { id: null, left: firstFidgetSec },
     studious: seat.index % 3 !== 0,

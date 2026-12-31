@@ -1,11 +1,11 @@
 import { idleCommand, type Command } from '../core/command.ts';
-import type { ItemId } from '../core/observation.ts';
+import type { ItemId, OfferId } from '../core/observation.ts';
 import type { Vec3 } from '../core/vec.ts';
 import type { GameMap } from './map/classroom.ts';
 import type { Rules } from './rules.ts';
 import type { GameState, Outcome, Student, StudentStatus, TaskId } from './state.ts';
 
-export type SoundTag = TaskId | 'door';
+export type SoundTag = TaskId | 'door' | 'gumPop';
 
 export type SimEvent =
   | { type: 'sound'; tag: SoundTag; pos: Vec3; loudness: number; radius: number }
@@ -13,7 +13,7 @@ export type SimEvent =
   | { type: 'standBlocked'; student: string }
   | { type: 'chalkThrown'; pos: Vec3 }
   | { type: 'chalkLanded'; pos: Vec3 }
-  | { type: 'itemFound'; student: string; item: ItemId }
+  | { type: 'offerFound'; student: string; offer: OfferId }
   | { type: 'itemTaken'; student: string; item: ItemId }
   | { type: 'itemUsed'; student: string; item: ItemId; pos: Vec3 }
   | { type: 'smoked'; pos: Vec3 }
